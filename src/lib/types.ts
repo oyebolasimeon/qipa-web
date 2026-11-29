@@ -82,6 +82,7 @@ export interface Property {
   bookingApprovalMode?: "INHERIT" | "ALWAYS_ON" | "ALWAYS_OFF";
   sameDayCutoffEnabled?: boolean;
   sameDayCutoffTime?: string;
+  channex?: { propertyId?: string; roomTypeId?: string; ratePlanId?: string; listingId?: string; bookingComChannelId?: string };
 }
 
 export interface ExecutiveBriefing {
@@ -219,6 +220,7 @@ export interface Conversation {
     direction: string;
     senderType: string;
     senderName?: string;
+    translation?: { text: string; sourceLanguage: string };
     content: string;
     sentAt: string;
   }>;

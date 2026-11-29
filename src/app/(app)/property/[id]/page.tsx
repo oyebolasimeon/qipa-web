@@ -8,6 +8,8 @@ import { SkeletonDetail } from "@/components/skeleton";
 import { Glass, PageHeader, StatusPill } from "@/components/ui";
 import { apiRequest, mediaUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useTranslation } from "@/lib/i18n";
+import { canManageAutomations } from "@/lib/roles";
 import { formatCurrency } from "@/lib/format";
 import { ocupaiPropertyName } from "@/lib/property-name";
 import type { Property } from "@/lib/types";
@@ -15,6 +17,7 @@ import type { Property } from "@/lib/types";
 export default function PropertyDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { session } = useAuth();
+  const { t } = useTranslation();
   const { data, isPending } = useQuery({
     queryKey: ["property", id],
     queryFn: () => apiRequest<Property>(`/api/properties/${id}`, { token: session?.token }),
@@ -91,6 +94,21 @@ export default function PropertyDetailPage() {
               <div className="text-sm text-[var(--text-secondary)]">Rates, stops and bookings</div>
             </span>
           </Link>
+          {data?.channex?.bookingComChannelId && canManageAutomations(session?.membership.role) ? (
+            <Link href={`/property/${id}/booking-com-settings`} className="btn btn-ghost mt-3 w-full btn-sm">
+              {t("bookingComSettings.openCta")}
+            </Link>
+          ) : null}
+          {data?.channex?.propertyId && canManageAutomations(session?.membership.role) ? (
+            <Link href={`/property/${id}/calendar-sync`} className="btn btn-ghost mt-3 w-full btn-sm">
+              {t("calendarSync.openCta")}
+            </Link>
+          ) : null}
+          {data?.channex?.listingId && canManageAutomations(session?.membership.role) ? (
+            <Link href={`/property/${id}/airbnb-settings`} className="btn btn-ghost mt-3 w-full btn-sm">
+              {t("airbnbSettings.openCta")}
+            </Link>
+          ) : null}
           <Link href={`/reservation/new?propertyId=${id}`} className="btn btn-primary mt-5 w-full btn-sm">
             New booking
           </Link>

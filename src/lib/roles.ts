@@ -23,3 +23,9 @@ export function canViewAiActivity(role?: string) {
     role === "GUEST_SERVICES"
   );
 }
+
+export function canManagePricing(role?: string) {
+  return (
+    role === "SUPER_ADMIN" || role === "ADMIN" || role === "MANAGER" || role === "REVENUE_MANAGER"
+  );
+}

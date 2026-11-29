@@ -58,6 +58,12 @@ export default function ConversationPage() {
                 {message.senderName ?? message.senderType} · {formatWhen(message.sentAt)}
               </div>
               {message.content}
+              {message.translation?.text ? (
+                <div className="mt-2 border-t border-[var(--border)] pt-2 text-sm">
+                  <div className="text-[11px] opacity-70">Translated from {message.translation.sourceLanguage}</div>
+                  {message.translation.text}
+                </div>
+              ) : null}
             </div>
           );
         })}

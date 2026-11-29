@@ -8,12 +8,13 @@ import { MonthStripCalendar } from "@/components/month-strip";
 import { OccupancyGrid } from "@/components/occupancy-grid";
 import { RangePicker } from "@/components/range-picker";
 import { SkeletonCalendar } from "@/components/skeleton";
-import { Button, Field, PageHeader } from "@/components/ui";
+import { Button, ErrorBanner, Field, PageHeader } from "@/components/ui";
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
 import { ocupaiPropertyName } from "@/lib/property-name";
 import { calendarQuery } from "@/lib/queries";
+import { canOperate } from "@/lib/roles";
 import {
   isFlatsharesWorkspace,
   isMaintenanceWorkspace,
@@ -22,6 +23,14 @@ import {
 import FlatshareRoomsPage from "../flatshares/rooms/page";
 import MaintenanceIssuesPage from "../maintenance/issues/page";
 import SupportedRoomsPage from "../supported/rooms/page";
+
+function localDayKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function isDayKey(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T12:00:00`));
+}
 
 function monthShort(year: number, month: number) {
   return new Intl.DateTimeFormat("en-GB", { month: "short" }).format(new Date(year, month, 1));
@@ -55,6 +64,50 @@ function CalendarInner() {
     stopSell: boolean;
   } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkStart, setBulkStart] = useState(() => localDayKey(new Date()));
+  const [bulkEnd, setBulkEnd] = useState(() => localDayKey(new Date()));
+  const [bulkSaving, setBulkSaving] = useState(false);
+  const [bulkError, setBulkError] = useState("");
+  const canStopSellAll = canOperate(session?.membership.role);
+
+  const openBulkStopSell = () => {
+    const today = localDayKey(new Date());
+    setBulkStart(today);
+    setBulkEnd(today);
+    setBulkError("");
+    setBulkOpen(true);
+  };
+
+  const runBulkStopSell = () => {
+    if (!session?.token || bulkSaving) return;
+    if (!isDayKey(bulkStart) || !isDayKey(bulkEnd) || bulkEnd < bulkStart) {
+      setBulkError(t("calendar.checkDates"));
+      return;
+    }
+    const count = data?.properties.length ?? 0;
+    const confirmed = window.confirm(
+      `${t("calendar.stopSellAllConfirmTitle", { count })}\n\n${t("calendar.stopSellAllConfirmBody", { start: bulkStart, end: bulkEnd })}`,
+    );
+    if (!confirmed) return;
+    setBulkSaving(true);
+    setBulkError("");
+    apiRequest<{ properties: number; failed: Array<{ name: string; error: string }> }>(
+      "/api/calendar/stop-sell-all",
+      { method: "POST", token: session.token, body: { startDate: bulkStart, endDate: bulkEnd } },
+    )
+      .then((result) => {
+        setBulkOpen(false);
+        void refetch();
+        window.alert(
+          result.failed.length
+            ? `${t("calendar.stopSellAllDone", { count: result.properties })}\n\n${t("calendar.stopSellAllPartial", { failed: result.failed.length })}`
+            : t("calendar.stopSellAllDone", { count: result.properties }),
+        );
+      })
+      .catch((error: Error) => setBulkError(error.message || t("calendar.stopSellAllFailed")))
+      .finally(() => setBulkSaving(false));
+  };
 
   const { data, isPending, refetch } = useQuery(calendarQuery(session?.organization.id, year, session?.token));
 
@@ -92,6 +145,15 @@ function CalendarInner() {
             <button type="button" className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)]" onClick={() => setSearchOpen((value) => !value)}>
               <Search size={18} />
             </button>
+            {canStopSellAll ? (
+              <button
+                type="button"
+                className="btn min-h-11 px-4 py-2 text-sm"
+                onClick={openBulkStopSell}
+              >
+                {t("calendar.stopSellAll")}
+              </button>
+            ) : null}
             <Link href="/reservation/new" className="btn btn-primary min-h-11 px-4 py-2 text-sm">
               {t("calendar.newBooking")}
             </Link>
@@ -164,6 +226,31 @@ function CalendarInner() {
           }}
         />
       )}
+
+      {bulkOpen ? (
+        <div className="sheet-root">
+          <button type="button" className="sheet-backdrop" onClick={() => !bulkSaving && setBulkOpen(false)} />
+          <div className="sheet">
+            <div className="sheet-grabber" />
+            <div className="sheet-title">{t("calendar.stopSellAllTitle")}</div>
+            <p className="mb-4 text-sm text-[var(--mist)]">
+              {t("calendar.stopSellAllHint", { count: data?.properties.length ?? 0 })}
+            </p>
+            <RangePicker
+              startDate={bulkStart}
+              endDate={bulkEnd}
+              onChange={(startDate, endDate) => {
+                setBulkStart(startDate);
+                setBulkEnd(endDate);
+              }}
+            />
+            <ErrorBanner message={bulkError} />
+            <Button className="w-full" loading={bulkSaving} onClick={runBulkStopSell}>
+              {bulkSaving ? t("calendar.saving") : t("calendar.stopSellAllConfirm")}
+            </Button>
+          </div>
+        </div>
+      ) : null}
 
       {editor ? (
         <div className="sheet-root">

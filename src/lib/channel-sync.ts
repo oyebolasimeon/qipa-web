@@ -7,7 +7,15 @@ export type ChannelConnection = {
   provider: string;
   name?: string;
   status?: string;
-  config?: { lastSyncAt?: string; connectedPlatforms?: string[]; airbnbChannelId?: string };
+  config?: {
+    lastSyncAt?: string;
+    lastSyncError?: string;
+    syncing?: boolean;
+    syncStartedAt?: string;
+    syncFinishedAt?: string;
+    connectedPlatforms?: string[];
+    airbnbChannelId?: string;
+  };
 };
 
 export async function ensurePlatformSyncChannel(token: string): Promise<ChannelConnection> {
@@ -22,7 +30,28 @@ export async function ensurePlatformSyncChannel(token: string): Promise<ChannelC
 }
 
 export async function syncPlatformChannel(token: string, channel: ChannelConnection) {
-  return apiRequest(`/api/connect/${docId(channel)}/sync`, { method: "POST", token });
+  return apiRequest<SyncStart>(`/api/connect/${docId(channel)}/sync`, { method: "POST", token });
+}
+
+/** What the server says when asked to sync: it answers at once and keeps working in the background. */
+export type SyncStart = { started?: boolean; running?: boolean; startedAt?: string };
+
+export function isSyncRunning(channel: ChannelConnection | undefined) {
+  return Boolean(channel?.config?.syncing);
+}
+
+/**
+ * Once a sync that began at `since` has finished, says how it went (an error message, or null when clean).
+ * Returns undefined while it is still running or has not reported yet.
+ */
+export function finishedSyncOutcome(
+  channel: ChannelConnection | undefined,
+  since: number,
+): { error: string | null } | undefined {
+  const config = channel?.config;
+  if (!config || config.syncing || !config.syncFinishedAt) return undefined;
+  if (new Date(config.syncFinishedAt).getTime() < since) return undefined;
+  return { error: config.lastSyncError ?? null };
 }
 
 export async function openPlatformMappingIframe(token: string, propertyId: string, platformCode?: string) {
@@ -51,6 +80,39 @@ export async function disconnectOtaPlatform(token: string, platform: string) {
 export async function importAirbnbListings(token: string) {
   return apiRequest<{ imported: number; mapped: number; skipped: number; errors: string[] }>(
     "/api/connect/airbnb/import",
+    { method: "POST", token },
+  );
+}
+
+export async function connectBookingCom(
+  token: string,
+  input: { name?: string; hotelId: string; propertyId?: string },
+) {
+  return apiRequest<{ connected: boolean; channelId: string; hotelId: string; propertyId: string; linkedToExisting?: boolean }>(
+    "/api/connect/booking-com/connect",
+    { method: "POST", token, body: input },
+  );
+}
+
+export async function connectVrbo(token: string, input: { username: string; password: string }) {
+  return apiRequest<{ connected: boolean; channelId: string; listings: number; mapped: number; created: number; errors: string[] }>(
+    "/api/connect/vrbo/connect",
+    { method: "POST", token, body: input },
+  );
+}
+
+export type BookingComPropertyList = {
+  connected: Array<{ id: string; name: string; hotelId: string | null; channelId: string | null }>;
+  available: Array<{ id: string; name: string }>;
+};
+
+export async function getBookingComProperties(token: string) {
+  return apiRequest<BookingComPropertyList>("/api/connect/booking-com/properties", { token });
+}
+
+export async function disconnectBookingComProperty(token: string, propertyId: string) {
+  return apiRequest<{ propertyId: string; connected: boolean }>(
+    `/api/connect/booking-com/properties/${propertyId}/disconnect`,
     { method: "POST", token },
   );
 }
