@@ -6,7 +6,7 @@ import { SkeletonList } from "@/components/skeleton";
 import { EmptyState, PageHeader, StatusPill } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { formatWhen } from "@/lib/format";
-import { useTranslation } from "@/lib/i18n";
+import { channelLabel, useTranslation } from "@/lib/i18n";
 import { ocupaiPropertyName } from "@/lib/property-name";
 import { conversationsQuery } from "@/lib/queries";
 import {
@@ -61,7 +61,7 @@ function InboxInner() {
                   <div className="mt-1 flex items-center gap-2">
                     <span className="list-row-meta truncate">
                       {ocupaiPropertyName(row.property)}
-                      {row.channel ? ` · ${row.channel}` : ""}
+                      {row.channel ? ` · ${channelLabel(row.channel)}` : ""}
                     </span>
                     {row.status ? <StatusPill>{row.status}</StatusPill> : null}
                   </div>

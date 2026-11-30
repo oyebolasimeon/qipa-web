@@ -8,6 +8,7 @@ import { Button, PageHeader } from "@/components/ui";
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatWhen } from "@/lib/format";
+import { channelLabel } from "@/lib/i18n";
 import { ocupaiPropertyName } from "@/lib/property-name";
 import type { Conversation } from "@/lib/types";
 
@@ -46,7 +47,7 @@ export default function ConversationPage() {
     <div className="mx-auto flex min-h-[70vh] max-w-3xl flex-col">
       <PageHeader
         title={data?.guest?.fullName ?? "Conversation"}
-        subtitle={[ocupaiPropertyName(data?.property), data?.channel].filter(Boolean).join(" · ")}
+        subtitle={[ocupaiPropertyName(data?.property), data?.channel ? channelLabel(data.channel) : ""].filter(Boolean).join(" · ")}
       />
       <div className="chat-thread flex-1">
         {isPending && !data ? <SkeletonChat /> : null}

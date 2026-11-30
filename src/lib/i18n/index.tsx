@@ -34,6 +34,11 @@ export function translate(key: TranslationKey, params?: Params) {
   return interpolate(lookup(en, key) ?? key, params);
 }
 
+/** Readable channel name for a stored channel, e.g. BOOKING_COM -> "Booking.com". Unknown values stay readable. */
+export function channelLabel(channel: string): string {
+  return lookup(en, `source.${channel}`) ?? channel.replace(/_/g, " ");
+}
+
 const I18nContext = createContext({ t: translate });
 
 export function I18nProvider({ children }: { children: ReactNode }) {
