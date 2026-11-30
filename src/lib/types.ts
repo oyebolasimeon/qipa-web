@@ -164,6 +164,11 @@ export interface Reservation {
   totalAmount: number;
   currency: string;
   paymentStatus: string;
+  /** false when the channel did not report payment details (Booking.com). */
+  paymentReported?: boolean;
+  payoutReported?: boolean;
+  balanceDue?: number | null;
+  payout?: number | null;
   stayStatus?: "upcoming" | "in_house" | "checked_out" | "cancelled";
   notes?: string;
   requestedAt?: string;

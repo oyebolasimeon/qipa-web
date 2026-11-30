@@ -131,7 +131,9 @@ export default function ReservationDetailPage() {
         </div>
         <div className="meta-line">
           <span>Payment</span>
-          <span>{data?.paymentStatus?.replace(/_/g, " ") || "—"}</span>
+          <span>
+            {data?.paymentReported === false ? "Not reported" : data?.paymentStatus?.replace(/_/g, " ") || "—"}
+          </span>
         </div>
         <div className="mt-4 flex flex-wrap gap-3">
           {data?.guestId ? (
