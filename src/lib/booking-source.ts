@@ -6,6 +6,9 @@ export const BOOKING_SOURCE_COLOR = {
   OTHER: "#70B6DE",
 } as const;
 
+/** Darker than a free night, so a closed night is visible on the month strip. */
+export const STOP_SELL_COLOR = "#A8A397";
+
 export function bookingSourceColor(source?: string | null) {
   if (source === "DIRECT") return BOOKING_SOURCE_COLOR.DIRECT;
   if (source === "AIRBNB") return BOOKING_SOURCE_COLOR.AIRBNB;

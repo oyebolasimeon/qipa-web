@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Home } from "lucide-react";
 import { bookingSourceColor } from "@/lib/booking-source";
+import { useTranslation } from "@/lib/i18n";
 import { mediaUrl } from "@/lib/api";
 import { ocupaiPropertyName } from "@/lib/property-name";
 import type { CalendarView } from "@/lib/types";
@@ -126,6 +127,7 @@ function Lane({
   todayIndex: number;
   onDayPress?: (propertyId: string, date: string, nightlyRate: number, stopSell: boolean) => void;
 }) {
+  const { t } = useTranslation();
   const booked = property.reservations
     .map((reservation) => {
       const span = clipSpan(days, reservation.checkIn, reservation.checkOut);
@@ -135,6 +137,16 @@ function Lane({
   const occupied = new Set<number>();
   for (const block of booked) {
     for (let i = block.start; i < block.end; i += 1) occupied.add(i);
+  }
+  const blockedSpans: Array<{ start: number; end: number }> = [];
+  let open = -1;
+  for (let i = 0; i <= days.length; i += 1) {
+    const closed = i < days.length && !occupied.has(i) && nightStopped(property.days[i]);
+    if (closed && open < 0) open = i;
+    if (!closed && open >= 0) {
+      blockedSpans.push({ start: open, end: i });
+      open = -1;
+    }
   }
 
   return (
@@ -160,6 +172,15 @@ function Lane({
           </div>
         );
       })}
+      {blockedSpans.map(({ start, end }) => (
+        <span
+          key={`blocked-${start}`}
+          className="occ-blocked"
+          style={{ left: start * DAY + GUTTER, width: Math.max((end - start) * DAY - GUTTER * 2, 24) }}
+        >
+          {t("calendar.stopSell")}
+        </span>
+      ))}
       {booked.map(({ reservation, start, end }) => (
         <Link
           key={reservation.id}

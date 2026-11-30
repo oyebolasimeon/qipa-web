@@ -8,6 +8,16 @@ export function formatCurrency(value: number, currency = "GBP") {
   }).format(value);
 }
 
+/** 24-hour HH:MM. 15:00 stays 15:00; a bare hour such as 15 becomes 15:00. */
+export function formatClockTime(time = "15:00") {
+  const [rawHours, rawMinutes] = String(time).split(":");
+  const hours = Number(rawHours);
+  const minutes = Number(rawMinutes);
+  const h = Number.isFinite(hours) ? Math.min(23, Math.max(0, Math.trunc(hours))) : 15;
+  const m = Number.isFinite(minutes) ? Math.min(59, Math.max(0, Math.trunc(minutes))) : 0;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
 export function formatDate(dateStr: string) {
   return new Date(dateStr).toLocaleDateString(formatLocale, {
     day: "numeric",

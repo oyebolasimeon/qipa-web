@@ -1260,6 +1260,21 @@ a.btn { color: inherit; }
 }
 .occ-rate { font-size: 11px; color: var(--text-secondary); }
 .occ-todaycol { position: absolute; inset: 0; background: rgba(79,124,255,0.08); }
+.occ-blocked {
+  position: absolute;
+  top: 8px;
+  height: 48px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  overflow: hidden;
+  background: #a8a397;
+  color: #3d3426;
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+}
 .occ-bar {
   position: absolute;
   top: 8px;

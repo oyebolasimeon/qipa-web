@@ -10,7 +10,7 @@ import { apiRequest, mediaUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
 import { canManageAutomations } from "@/lib/roles";
-import { formatCurrency } from "@/lib/format";
+import { formatClockTime, formatCurrency } from "@/lib/format";
 import { ocupaiPropertyName } from "@/lib/property-name";
 import type { Property } from "@/lib/types";
 
@@ -76,6 +76,14 @@ export default function PropertyDetailPage() {
             <span>
               {data?.bedrooms ?? 0} beds · {data?.maxGuests ?? 0} guests
             </span>
+          </div>
+          <div className="meta-line">
+            <span>{t("screens.checkIn")}</span>
+            <span>{formatClockTime(data?.checkInTime)}</span>
+          </div>
+          <div className="meta-line">
+            <span>{t("screens.checkOut")}</span>
+            <span>{formatClockTime(data?.checkOutTime)}</span>
           </div>
           <div className="meta-line">
             <span>Type</span>

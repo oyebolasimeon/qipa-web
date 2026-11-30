@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { bookingSourceColor } from "@/lib/booking-source";
+import { bookingSourceColor, STOP_SELL_COLOR } from "@/lib/booking-source";
 import { ocupaiPropertyName } from "@/lib/property-name";
 import type { CalendarView } from "@/lib/types";
 
@@ -73,7 +73,7 @@ export function MonthStripCalendar({
                   title={stay.guestName}
                 />
               ) : (
-                <span key={key} className="strip-night" style={blocked ? { background: "rgba(245,241,232,0.4)" } : undefined} />
+                <span key={key} className="strip-night" style={blocked ? { background: STOP_SELL_COLOR } : undefined} />
               );
             })}
           </div>
