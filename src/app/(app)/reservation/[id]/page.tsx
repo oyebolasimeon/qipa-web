@@ -26,6 +26,7 @@ export default function ReservationDetailPage() {
   const queryClient = useQueryClient();
   const operate = canOperate(session?.membership.role);
   const [error, setError] = useState("");
+  const [openingChat, setOpeningChat] = useState(false);
   const { data, isPending } = useQuery({
     queryKey: ["reservation", id],
     queryFn: () => apiRequest<Reservation>(`/api/reservations/${id}`, { token: session?.token }),
@@ -147,6 +148,29 @@ export default function ReservationDetailPage() {
             </Link>
           ) : null}
         </div>
+        {operate ? (
+          <div className="mt-5 flex flex-col gap-2">
+            <Button
+              className="w-full"
+              loading={openingChat}
+              onClick={() => {
+                setOpeningChat(true);
+                setError("");
+                void apiRequest<{ id: string }>(`/api/reservations/${id}/conversation`, {
+                  method: "POST",
+                  token: session?.token,
+                })
+                  .then((chat) => router.push(`/conversation/${chat.id}`))
+                  .catch((err) => {
+                    setError(err instanceof ApiRequestError ? err.message : "Could not open the guest chat");
+                  })
+                  .finally(() => setOpeningChat(false));
+              }}
+            >
+              Message guest
+            </Button>
+          </div>
+        ) : null}
         {operate && !closed ? (
           <div className="mt-5 flex flex-col gap-2">
             {isPendingRequest(data?.status) && data?.status !== "EXPIRED" && !data?.approvalExpired ? (
