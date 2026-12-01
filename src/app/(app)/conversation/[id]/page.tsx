@@ -12,6 +12,29 @@ import { channelLabel } from "@/lib/i18n";
 import { ocupaiPropertyName } from "@/lib/property-name";
 import type { Conversation } from "@/lib/types";
 
+function messageCopyText(content?: string | null, translation?: string | null) {
+  const body = content?.trim() && content.trim() !== "[Attachment]" ? content.trim() : "";
+  return body || translation?.trim() || "";
+}
+
+function CopyMessage({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      className="bubble-copy"
+      onClick={() => {
+        void navigator.clipboard.writeText(text).then(() => {
+          setDone(true);
+          window.setTimeout(() => setDone(false), 1200);
+        });
+      }}
+    >
+      {done ? "Copied" : "Copy"}
+    </button>
+  );
+}
+
 export default function ConversationPage() {
   const { id } = useParams<{ id: string }>();
   const { session } = useAuth();
@@ -53,10 +76,14 @@ export default function ConversationPage() {
         {isPending && !data ? <SkeletonChat /> : null}
         {(data?.messages ?? []).map((message) => {
           const outbound = message.direction === "OUTBOUND" || message.senderType === "STAFF" || message.senderType === "AI";
+          const copyValue = messageCopyText(message.content, message.translation?.text);
           return (
             <div key={message.id} className={`bubble ${outbound ? "bubble-out" : "bubble-in"}`}>
               <div className="bubble-meta">
-                {message.senderName ?? message.senderType} · {formatWhen(message.sentAt)}
+                <span>
+                  {message.senderName ?? message.senderType} · {formatWhen(message.sentAt)}
+                </span>
+                {copyValue ? <CopyMessage text={copyValue} /> : null}
               </div>
               {message.content}
               {message.translation?.text ? (
