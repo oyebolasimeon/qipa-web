@@ -8,6 +8,7 @@ import { bookingSourceColor } from "@/lib/booking-source";
 import { useAuth } from "@/lib/auth";
 import { formatCurrency } from "@/lib/format";
 import { ocupaiPropertyName } from "@/lib/property-name";
+import { monthNetRevenue } from "@/lib/month-net";
 import { calendarQuery } from "@/lib/queries";
 
 export default function PropertyCalendarPage() {
@@ -16,6 +17,9 @@ export default function PropertyCalendarPage() {
   const year = new Date().getFullYear();
   const { data } = useQuery(calendarQuery(session?.organization.id, year, session?.token));
   const property = data?.properties.find((item) => item.id === id);
+  const now = new Date();
+  const netRevenue = monthNetRevenue(property?.reservations ?? [], now.getFullYear(), now.getMonth());
+  const netMonth = now.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
   const days = Array.from({ length: 31 }, (_, index) => {
     const date = new Date();
     date.setDate(date.getDate() + index);
@@ -33,6 +37,16 @@ export default function PropertyCalendarPage() {
           </Link>
         }
       />
+      <Glass className="mb-4">
+        <div className="text-sm text-[var(--text-secondary)]">Net revenue · {netMonth}</div>
+        <div className="mt-1 text-2xl font-semibold">{formatCurrency(netRevenue.net, property?.currency)}</div>
+        <div className="mt-1 text-xs text-[var(--text-secondary)]">After channel fees, by check-in date.</div>
+        {netRevenue.notReported > 0 ? (
+          <div className="mt-1 text-xs text-[var(--text-secondary)]">
+            {netRevenue.notReported} booking(s) have no fee reported by the channel, so they are not included.
+          </div>
+        ) : null}
+      </Glass>
       <div className="grid grid-cols-7 gap-2">
         {days.map((day) => {
           const stay = property?.reservations.find(
