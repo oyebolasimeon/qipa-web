@@ -131,9 +131,27 @@ export default function ReservationDetailPage() {
           <span>{data?.confirmationCode || "—"}</span>
         </div>
         <div className="meta-line">
-          <span>Payment</span>
+          <span>Paid</span>
           <span>
-            {data?.paymentReported === false ? "Not reported" : data?.paymentStatus?.replace(/_/g, " ") || "—"}
+            {data?.paymentReported === false
+              ? "Not reported"
+              : `${formatCurrency(data?.amountPaid ?? 0, data?.currency)}${data?.paymentStatus ? ` · ${data.paymentStatus.replace(/_/g, " ")}` : ""}`}
+          </span>
+        </div>
+        <div className="meta-line">
+          <span>Balance due</span>
+          <span>
+            {data?.paymentReported === false || data?.balanceDue == null
+              ? "Not reported"
+              : formatCurrency(data.balanceDue, data.currency)}
+          </span>
+        </div>
+        <div className="meta-line">
+          <span>Payout</span>
+          <span>
+            {data?.payoutReported === false || data?.payout == null
+              ? "Not reported"
+              : formatCurrency(data.payout, data.currency)}
           </span>
         </div>
         <div className="mt-4 flex flex-wrap gap-3">

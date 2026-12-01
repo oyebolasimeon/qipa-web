@@ -164,6 +164,8 @@ export interface Reservation {
   totalAmount: number;
   currency: string;
   paymentStatus: string;
+  /** Amount recorded as paid. Shown only when paymentReported is true. */
+  amountPaid?: number;
   /** false when the channel did not report payment details (Booking.com). */
   paymentReported?: boolean;
   payoutReported?: boolean;
