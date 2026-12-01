@@ -164,6 +164,8 @@ export interface Reservation {
   totalAmount: number;
   currency: string;
   paymentStatus: string;
+  /** Taxes Booking.com reported for the stay. Information only; null when not reported. */
+  channelTaxes?: number | null;
   /** Amount recorded as paid. Shown only when paymentReported is true. */
   amountPaid?: number;
   /** false when the channel did not report payment details (Booking.com). */

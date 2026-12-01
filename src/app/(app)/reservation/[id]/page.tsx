@@ -130,6 +130,12 @@ export default function ReservationDetailPage() {
           <span>Confirmation</span>
           <span>{data?.confirmationCode || "—"}</span>
         </div>
+        {data?.source === "BOOKING_COM" ? (
+          <div className="meta-line">
+            <span>Taxes (Booking.com)</span>
+            <span>{data.channelTaxes == null ? "Not reported" : formatCurrency(data.channelTaxes, data.currency)}</span>
+          </div>
+        ) : null}
         <div className="meta-line">
           <span>Paid</span>
           <span>
