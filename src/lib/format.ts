@@ -19,7 +19,31 @@ export function formatClockTime(time = "15:00") {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
+/** Stay dates are calendar days at UTC midnight — format in UTC so they never shift a day. */
+function asCalendarDate(dateStr: string) {
+  const key = String(dateStr).slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(key)) {
+    return new Date(`${key}T12:00:00.000Z`);
+  }
+  return new Date(dateStr);
+}
+
+function isCalendarDayValue(dateStr: string) {
+  const raw = String(dateStr);
+  const key = raw.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return false;
+  return raw.length === 10 || /T00:00:00(\.000)?Z$/i.test(raw);
+}
+
 export function formatDate(dateStr: string) {
+  if (isCalendarDayValue(dateStr)) {
+    return asCalendarDate(dateStr).toLocaleDateString(formatLocale, {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+  }
   return new Date(dateStr).toLocaleDateString(formatLocale, {
     day: "numeric",
     month: "short",
