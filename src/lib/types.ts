@@ -200,6 +200,7 @@ export interface CalendarView {
       checkIn: string;
       checkOut: string;
       /** What the host keeps after the channel fee; null when the channel reported no fee. */
+      totalAmount?: number;
       netAmount?: number | null;
     }>;
   }>;

@@ -40,6 +40,7 @@ export default function ConversationPage() {
   const { session } = useAuth();
   const queryClient = useQueryClient();
   const [reply, setReply] = useState("");
+  const [showOriginalById, setShowOriginalById] = useState<Record<string, boolean>>({});
   const endRef = useRef<HTMLDivElement>(null);
   const { data, isPending } = useQuery({
     queryKey: ["conversation", id],
@@ -147,7 +148,15 @@ export default function ConversationPage() {
         {isPending && !data ? <SkeletonChat /> : null}
         {(data?.messages ?? []).map((message) => {
           const outbound = message.direction === "OUTBOUND" || message.senderType === "STAFF" || message.senderType === "AI";
-          const copyValue = messageCopyText(message.content, message.translation?.text);
+          const translation = message.translation?.text?.trim() ? message.translation : undefined;
+          const showOriginal = Boolean(translation && showOriginalById[message.id]);
+          const bodyText =
+            translation && !showOriginal
+              ? translation.text
+              : message.content && message.content !== "[Attachment]"
+                ? message.content
+                : "";
+          const copyValue = messageCopyText(bodyText, translation?.text);
           return (
             <div key={message.id} className={`bubble ${outbound ? "bubble-out" : "bubble-in"}`}>
               <div className="bubble-meta">
@@ -165,11 +174,23 @@ export default function ConversationPage() {
                 </span>
                 {copyValue ? <CopyMessage text={copyValue} /> : null}
               </div>
-              {message.content}
-              {message.translation?.text ? (
-                <div className="mt-2 border-t border-[var(--border)] pt-2 text-sm">
-                  <div className="text-[11px] opacity-70">Translated from {message.translation.sourceLanguage}</div>
-                  {message.translation.text}
+              {bodyText}
+              {translation ? (
+                <div className="mt-2 text-[12px] text-[var(--text-secondary)]">
+                  Translated from {translation.sourceLanguage}
+                  {" · "}
+                  <button
+                    type="button"
+                    className="font-semibold text-[var(--primary)]"
+                    onClick={() =>
+                      setShowOriginalById((current) => ({
+                        ...current,
+                        [message.id]: !showOriginal,
+                      }))
+                    }
+                  >
+                    {showOriginal ? "Show translation" : "Show original"}
+                  </button>
                 </div>
               ) : null}
             </div>

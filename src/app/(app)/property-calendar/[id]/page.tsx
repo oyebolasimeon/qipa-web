@@ -8,7 +8,7 @@ import { bookingSourceColor } from "@/lib/booking-source";
 import { useAuth } from "@/lib/auth";
 import { formatCurrency } from "@/lib/format";
 import { ocupaiPropertyName } from "@/lib/property-name";
-import { monthNetRevenue } from "@/lib/month-net";
+import { calendarStayAmount, monthNetRevenue } from "@/lib/month-net";
 import { calendarQuery } from "@/lib/queries";
 
 export default function PropertyCalendarPage() {
@@ -40,10 +40,15 @@ export default function PropertyCalendarPage() {
       <Glass className="mb-4">
         <div className="text-sm text-[var(--text-secondary)]">Net revenue · {netMonth}</div>
         <div className="mt-1 text-2xl font-semibold">{formatCurrency(netRevenue.net, property?.currency)}</div>
-        <div className="mt-1 text-xs text-[var(--text-secondary)]">After channel fees, by check-in date.</div>
+        <div className="mt-1 text-xs text-[var(--text-secondary)]">After channel fees when known, by check-in date.</div>
+        {netRevenue.usedGuestTotal > 0 ? (
+          <div className="mt-1 text-xs text-[var(--text-secondary)]">
+            {netRevenue.usedGuestTotal} booking(s) use the guest total because the channel did not report a fee.
+          </div>
+        ) : null}
         {netRevenue.notReported > 0 ? (
           <div className="mt-1 text-xs text-[var(--text-secondary)]">
-            {netRevenue.notReported} booking(s) have no fee reported by the channel, so they are not included.
+            {netRevenue.notReported} booking(s) have no amount yet.
           </div>
         ) : null}
       </Glass>
@@ -53,6 +58,7 @@ export default function PropertyCalendarPage() {
             (item) => item.checkIn.slice(0, 10) <= day && item.checkOut.slice(0, 10) > day,
           );
           const cell = property?.days.find((item) => item.date === day);
+          const amount = stay ? calendarStayAmount(stay) : null;
           return (
             <Link
               key={day}
@@ -63,8 +69,8 @@ export default function PropertyCalendarPage() {
               <div>{new Date(`${day}T12:00:00`).getDate()}</div>
               <div className="mt-1 truncate">
                 {stay
-                  ? stay.netAmount != null
-                    ? formatCurrency(stay.netAmount, property?.currency)
+                  ? amount != null
+                    ? formatCurrency(amount, property?.currency)
                     : stay.guestName
                   : formatCurrency(cell?.nightlyRate ?? property?.basePrice ?? 0, property?.currency)}
               </div>
