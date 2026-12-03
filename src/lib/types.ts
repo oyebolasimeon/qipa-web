@@ -216,6 +216,20 @@ export interface Task {
   deadline?: string;
 }
 
+export interface ConversationStay {
+  id: string;
+  confirmationCode?: string;
+  externalReservationId?: string;
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  status: string;
+  source?: string;
+  totalAmount: number;
+  currency: string;
+  paymentStatus?: string;
+}
+
 export interface Conversation {
   id: string;
   channel: string;
@@ -227,6 +241,7 @@ export interface Conversation {
   unreadCount?: number;
   hasUnread?: boolean;
   reservationId?: string;
+  stay?: ConversationStay;
   guest?: { id?: string; fullName: string; email?: string; phone?: string };
   property?: { id?: string; publicName: string };
   messages?: Array<{

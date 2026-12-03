@@ -90,6 +90,24 @@ export default function ConversationPage() {
       <PageHeader
         title={data?.guest?.fullName ?? "Conversation"}
         subtitle={[ocupaiPropertyName(data?.property), data?.channel ? channelLabel(data.channel) : ""].filter(Boolean).join(" · ")}
+        action={
+          <Button
+            variant="ghost"
+            onClick={() => {
+              void apiRequest(`/api/conversations/${id}/unread`, {
+                method: "POST",
+                token: session?.token,
+              })
+                .then(() => {
+                  void queryClient.invalidateQueries({ queryKey: ["conversations"] });
+                  window.history.back();
+                })
+                .catch((error: Error) => window.alert(error.message || "Could not mark unread"));
+            }}
+          >
+            Mark as unread
+          </Button>
+        }
       />
       <div className="chat-thread flex-1">
         {isPending && !data ? <SkeletonChat /> : null}
