@@ -49,18 +49,52 @@ export default function ConversationPage() {
   });
 
   const send = useMutation({
-    mutationFn: (content: string) =>
+    mutationFn: (input: { content: string; tempId: string }) =>
       apiRequest<Conversation>(`/api/conversations/${id}/messages`, {
         method: "POST",
         token: session?.token,
-        body: { content, senderType: "STAFF" },
+        body: { content: input.content, senderType: "STAFF" },
       }),
-    onSuccess: (updated) => {
+    onMutate: async (input) => {
       setReply("");
+      queryClient.setQueryData<Conversation>(["conversation", id], (current) =>
+        current
+          ? {
+              ...current,
+              lastMessageAt: new Date().toISOString(),
+              lastMessagePreview: input.content,
+              messages: [
+                ...(current.messages ?? []),
+                {
+                  id: input.tempId,
+                  direction: "OUTBOUND",
+                  senderType: "STAFF",
+                  senderName: "Staff",
+                  content: input.content,
+                  sentAt: new Date().toISOString(),
+                  deliveryState: "PENDING",
+                },
+              ],
+            }
+          : current,
+      );
+      return { tempId: input.tempId, content: input.content };
+    },
+    onSuccess: (updated) => {
       queryClient.setQueryData(["conversation", id], updated);
       void queryClient.invalidateQueries({ queryKey: ["conversations"] });
     },
-    onError: (error: Error) => {
+    onError: (error: Error, _input, context) => {
+      queryClient.setQueryData<Conversation>(["conversation", id], (current) => {
+        if (!current?.messages?.length) return current;
+        return {
+          ...current,
+          messages: current.messages.map((message) =>
+            message.id === context?.tempId ? { ...message, deliveryState: "FAILED" } : message,
+          ),
+        };
+      });
+      if (context?.content) setReply(context.content);
       window.alert(error.message || "Could not send this reply to the guest. Try again.");
     },
   });
@@ -119,6 +153,15 @@ export default function ConversationPage() {
               <div className="bubble-meta">
                 <span>
                   {message.senderName ?? message.senderType} · {formatWhen(message.sentAt)}
+                  {outbound ? (
+                    <span className="ml-2 opacity-80" title={message.deliveryState ?? "SENT"}>
+                      {message.deliveryState === "FAILED"
+                        ? "!"
+                        : message.deliveryState === "DELIVERED"
+                          ? "✓✓"
+                          : "✓"}
+                    </span>
+                  ) : null}
                 </span>
                 {copyValue ? <CopyMessage text={copyValue} /> : null}
               </div>
@@ -143,11 +186,17 @@ export default function ConversationPage() {
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey && reply.trim()) {
               event.preventDefault();
-              send.mutate(reply.trim());
+              send.mutate({ content: reply.trim(), tempId: `local-${Date.now()}` });
             }
           }}
         />
-        <Button size="sm" loading={send.isPending} onClick={() => reply.trim() && send.mutate(reply.trim())}>
+        <Button
+          size="sm"
+          loading={send.isPending}
+          onClick={() =>
+            reply.trim() && send.mutate({ content: reply.trim(), tempId: `local-${Date.now()}` })
+          }
+        >
           Send
         </Button>
       </div>

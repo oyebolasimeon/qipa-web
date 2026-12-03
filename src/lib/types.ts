@@ -252,6 +252,7 @@ export interface Conversation {
     translation?: { text: string; sourceLanguage: string };
     content: string;
     sentAt: string;
+    deliveryState?: "PENDING" | "SENT" | "DELIVERED" | "FAILED";
   }>;
 }
 
