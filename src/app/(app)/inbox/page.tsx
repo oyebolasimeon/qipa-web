@@ -3,11 +3,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { SkeletonList } from "@/components/skeleton";
-import { EmptyState, PageHeader, StatusPill } from "@/components/ui";
+import { EmptyState, PageHeader } from "@/components/ui";
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatWhen } from "@/lib/format";
-import { stayUrgency } from "@/lib/inbox-stay-urgency";
+import { inboxStayPhase, type InboxStayPhase } from "@/lib/inbox-stay-phase";
 import { channelLabel, useTranslation } from "@/lib/i18n";
 import { ocupaiPropertyName } from "@/lib/property-name";
 import { conversationsQuery } from "@/lib/queries";
@@ -27,6 +27,36 @@ export default function InboxPage() {
   if (isFlatsharesWorkspace(session?.organization.kind)) return <FlatshareEnquiriesPage />;
   if (isMaintenanceWorkspace(session?.organization.kind)) return <MaintenanceContractorsPage />;
   return <InboxInner />;
+}
+
+function stayPhaseLabel(phase: InboxStayPhase) {
+  switch (phase) {
+    case "upcoming":
+      return "Upcoming";
+    case "in_house":
+      return "In-house";
+    case "checked_out":
+      return "Checked out";
+    case "cancelled":
+      return "Cancelled";
+    case "pending":
+      return "Pending";
+  }
+}
+
+function stayPhaseClass(phase: InboxStayPhase) {
+  switch (phase) {
+    case "in_house":
+      return "bg-[rgba(34,197,94,0.18)] text-[#22C55E]";
+    case "cancelled":
+      return "bg-[rgba(239,68,68,0.18)] text-[#EF4444]";
+    case "pending":
+      return "bg-[rgba(245,158,11,0.2)] text-[#F59E0B]";
+    case "checked_out":
+      return "bg-[rgba(148,163,184,0.2)] text-[#94A3B8]";
+    default:
+      return "bg-[rgba(79,124,255,0.16)] text-[var(--primary)]";
+  }
 }
 
 function InboxInner() {
@@ -77,16 +107,12 @@ function InboxInner() {
             const name = row.guest?.fullName ?? t("common.guest");
             const unread = Boolean(row.hasUnread) || (row.unreadCount ?? 0) > 0;
             const needsYou = Boolean(row.needsHumanReply);
-            const urgency = stayUrgency(row.stay);
-            const urgencyLabel = needsYou
+            const phase = needsYou ? null : inboxStayPhase(row.stay);
+            const phaseLabel = needsYou
               ? "Needs you"
-              : urgency?.kind === "in_house"
-                ? t("inbox.inHouse")
-                : urgency?.kind === "days"
-                  ? urgency.days === 1
-                    ? t("inbox.dayToCheckIn")
-                    : t("inbox.daysToCheckIn", { count: urgency.days })
-                  : null;
+              : phase
+                ? stayPhaseLabel(phase)
+                : null;
             const initials = name
               .split(" ")
               .filter(Boolean)
@@ -117,20 +143,19 @@ function InboxInner() {
                         {ocupaiPropertyName(row.property)}
                         {row.channel ? ` · ${channelLabel(row.channel)}` : ""}
                       </span>
-                      {urgencyLabel ? (
+                      {phaseLabel ? (
                         <span
                           className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
                             needsYou
                               ? "bg-[rgba(245,158,11,0.2)] text-[#F59E0B]"
-                              : urgency?.kind === "in_house"
-                                ? "bg-[rgba(34,197,94,0.18)] text-[#22C55E]"
+                              : phase
+                                ? stayPhaseClass(phase)
                                 : "bg-[rgba(79,124,255,0.16)] text-[var(--primary)]"
                           }`}
                         >
-                          {urgencyLabel}
+                          {phaseLabel}
                         </span>
                       ) : null}
-                      {row.stay?.status ? <StatusPill>{row.stay.status}</StatusPill> : row.status ? <StatusPill>{row.status}</StatusPill> : null}
                     </div>
                     <p className={`list-row-sub line-clamp-2 ${unread ? "font-semibold text-[var(--text)]" : ""}`}>
                       {row.lastMessagePreview}
