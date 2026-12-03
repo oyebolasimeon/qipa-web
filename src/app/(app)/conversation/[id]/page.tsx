@@ -40,6 +40,7 @@ export default function ConversationPage() {
   const { session } = useAuth();
   const queryClient = useQueryClient();
   const [reply, setReply] = useState("");
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [showOriginalById, setShowOriginalById] = useState<Record<string, boolean>>({});
   const endRef = useRef<HTMLDivElement>(null);
   const { data, isPending } = useQuery({
@@ -100,6 +101,35 @@ export default function ConversationPage() {
     },
   });
 
+  const editMessage = useMutation({
+    mutationFn: (input: { messageId: string; content: string }) =>
+      apiRequest<Conversation>(`/api/conversations/${id}/messages/${input.messageId}`, {
+        method: "PATCH",
+        token: session?.token,
+        body: { content: input.content },
+      }),
+    onSuccess: (updated) => {
+      setEditingMessageId(null);
+      setReply("");
+      queryClient.setQueryData(["conversation", id], updated);
+      void queryClient.invalidateQueries({ queryKey: ["conversations"] });
+    },
+    onError: (error: Error) => window.alert(error.message || "Could not edit message"),
+  });
+
+  const deleteMessage = useMutation({
+    mutationFn: (messageId: string) =>
+      apiRequest<Conversation>(`/api/conversations/${id}/messages/${messageId}`, {
+        method: "DELETE",
+        token: session?.token,
+      }),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["conversation", id], updated);
+      void queryClient.invalidateQueries({ queryKey: ["conversations"] });
+    },
+    onError: (error: Error) => window.alert(error.message || "Could not delete message"),
+  });
+
   useEffect(() => {
     if (!data) return;
     queryClient.setQueriesData<{ data: Conversation[] }>({ queryKey: ["conversations"] }, (current) =>
@@ -148,6 +178,7 @@ export default function ConversationPage() {
         {isPending && !data ? <SkeletonChat /> : null}
         {(data?.messages ?? []).map((message) => {
           const outbound = message.direction === "OUTBOUND" || message.senderType === "STAFF" || message.senderType === "AI";
+          const fromAi = message.senderType === "AI";
           const translation = message.translation?.text?.trim() ? message.translation : undefined;
           const showOriginal = Boolean(translation && showOriginalById[message.id]);
           const bodyText =
@@ -172,8 +203,53 @@ export default function ConversationPage() {
                     </span>
                   ) : null}
                 </span>
-                {copyValue ? <CopyMessage text={copyValue} /> : null}
+                {outbound ? (
+                  <details className="relative">
+                    <summary className="cursor-pointer list-none px-1 text-[var(--text-muted)]">⋯</summary>
+                    <div className="absolute right-0 z-10 mt-1 min-w-[120px] rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 shadow-lg">
+                      {copyValue ? (
+                        <button
+                          type="button"
+                          className="block w-full rounded px-3 py-1.5 text-left text-sm hover:bg-[var(--surface-elevated)]"
+                          onClick={() => void navigator.clipboard.writeText(copyValue)}
+                        >
+                          Copy
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="block w-full rounded px-3 py-1.5 text-left text-sm hover:bg-[var(--surface-elevated)]"
+                        onClick={() => {
+                          setEditingMessageId(message.id);
+                          setReply(bodyText);
+                        }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="block w-full rounded px-3 py-1.5 text-left text-sm text-[var(--danger)] hover:bg-[var(--surface-elevated)]"
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              "Delete this message from Ocupai? The guest may still see it on the booking site.",
+                            )
+                          ) {
+                            deleteMessage.mutate(message.id);
+                          }
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </details>
+                ) : copyValue ? (
+                  <CopyMessage text={copyValue} />
+                ) : null}
               </div>
+              {fromAi ? (
+                <div className="mb-1 text-[11px] font-semibold text-[var(--primary)]">🤖 Sent by AI</div>
+              ) : null}
               {bodyText}
               {translation ? (
                 <div className="mt-2 text-[12px] text-[var(--text-secondary)]">
@@ -199,26 +275,50 @@ export default function ConversationPage() {
         <div ref={endRef} />
       </div>
       <div className="composer">
+        {editingMessageId ? (
+          <div className="mb-2 flex items-center justify-between text-xs text-[var(--text-secondary)]">
+            <span>Editing message</span>
+            <button
+              type="button"
+              className="font-semibold text-[var(--primary)]"
+              onClick={() => {
+                setEditingMessageId(null);
+                setReply("");
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        ) : null}
         <input
           className="field"
           value={reply}
-          placeholder="Write a reply…"
+          placeholder={editingMessageId ? "Edit message…" : "Write a reply…"}
           onChange={(event) => setReply(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey && reply.trim()) {
               event.preventDefault();
-              send.mutate({ content: reply.trim(), tempId: `local-${Date.now()}` });
+              if (editingMessageId) {
+                editMessage.mutate({ messageId: editingMessageId, content: reply.trim() });
+              } else {
+                send.mutate({ content: reply.trim(), tempId: `local-${Date.now()}` });
+              }
             }
           }}
         />
         <Button
           size="sm"
-          loading={send.isPending}
-          onClick={() =>
-            reply.trim() && send.mutate({ content: reply.trim(), tempId: `local-${Date.now()}` })
-          }
+          loading={send.isPending || editMessage.isPending}
+          onClick={() => {
+            if (!reply.trim()) return;
+            if (editingMessageId) {
+              editMessage.mutate({ messageId: editingMessageId, content: reply.trim() });
+              return;
+            }
+            send.mutate({ content: reply.trim(), tempId: `local-${Date.now()}` });
+          }}
         >
-          Send
+          {editingMessageId ? "Save" : "Send"}
         </Button>
       </div>
     </div>
