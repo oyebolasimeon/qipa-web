@@ -474,6 +474,8 @@ export const en = {
     title: 'Inbox',
     subtitle: 'Guest conversations across all channels',
     empty: 'No conversations yet. Airbnb guest messages appear here after you connect Airbnb.',
+    unread: 'Unread',
+    unreadCount: '{{count}} new',
     justNow: 'Just now',
     minAgo: '{{count}} min ago',
     minsAgo: '{{count}} mins ago',

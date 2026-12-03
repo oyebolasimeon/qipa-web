@@ -223,6 +223,9 @@ export interface Conversation {
   status: string;
   lastMessageAt: string;
   lastMessagePreview?: string;
+  staffLastReadAt?: string | null;
+  unreadCount?: number;
+  hasUnread?: boolean;
   reservationId?: string;
   guest?: { id?: string; fullName: string; email?: string; phone?: string };
   property?: { id?: string; publicName: string };

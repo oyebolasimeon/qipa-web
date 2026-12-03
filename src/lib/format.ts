@@ -4,7 +4,8 @@ export function formatCurrency(value: number, currency = "GBP") {
   return new Intl.NumberFormat(formatLocale, {
     style: "currency",
     currency,
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(value);
 }
 

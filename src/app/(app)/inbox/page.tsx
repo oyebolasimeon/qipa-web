@@ -41,6 +41,7 @@ function InboxInner() {
         <div className="list-stack">
           {rows.map((row) => {
             const name = row.guest?.fullName ?? t("common.guest");
+            const unread = Boolean(row.hasUnread) || (row.unreadCount ?? 0) > 0;
             const initials = name
               .split(" ")
               .filter(Boolean)
@@ -53,8 +54,11 @@ function InboxInner() {
                 <div className="avatar">{initials || "?"}</div>
                 <div className="list-row-body">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="list-row-title">{name}</div>
-                    <div className="shrink-0 text-xs text-[var(--text-muted)]">
+                    <div className={`list-row-title ${unread ? "font-bold" : ""}`}>
+                      {unread ? <span className="mr-2 inline-block h-2 w-2 rounded-full bg-[var(--primary)]" /> : null}
+                      {name}
+                    </div>
+                    <div className={`shrink-0 text-xs ${unread ? "font-semibold text-[var(--primary)]" : "text-[var(--text-muted)]"}`}>
                       {row.lastMessageAt ? formatWhen(row.lastMessageAt) : ""}
                     </div>
                   </div>
@@ -65,7 +69,9 @@ function InboxInner() {
                     </span>
                     {row.status ? <StatusPill>{row.status}</StatusPill> : null}
                   </div>
-                  <p className="list-row-sub line-clamp-2">{row.lastMessagePreview}</p>
+                  <p className={`list-row-sub line-clamp-2 ${unread ? "font-semibold text-[var(--text)]" : ""}`}>
+                    {row.lastMessagePreview}
+                  </p>
                 </div>
               </Link>
             );

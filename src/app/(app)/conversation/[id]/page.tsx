@@ -60,7 +60,26 @@ export default function ConversationPage() {
       queryClient.setQueryData(["conversation", id], updated);
       void queryClient.invalidateQueries({ queryKey: ["conversations"] });
     },
+    onError: (error: Error) => {
+      window.alert(error.message || "Could not send this reply to the guest. Try again.");
+    },
   });
+
+  useEffect(() => {
+    if (!data) return;
+    queryClient.setQueriesData<{ data: Conversation[] }>({ queryKey: ["conversations"] }, (current) =>
+      current
+        ? {
+            ...current,
+            data: current.data.map((conversation) =>
+              conversation.id === id
+                ? { ...conversation, unreadCount: 0, hasUnread: false, staffLastReadAt: new Date().toISOString() }
+                : conversation,
+            ),
+          }
+        : current,
+    );
+  }, [data, id, queryClient]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });

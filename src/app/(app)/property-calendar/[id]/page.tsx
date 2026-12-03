@@ -61,7 +61,13 @@ export default function PropertyCalendarPage() {
               style={stay ? { background: bookingSourceColor(stay.source), color: "white" } : undefined}
             >
               <div>{new Date(`${day}T12:00:00`).getDate()}</div>
-              <div className="mt-1 truncate">{stay ? stay.guestName : formatCurrency(cell?.nightlyRate ?? property?.basePrice ?? 0, property?.currency)}</div>
+              <div className="mt-1 truncate">
+                {stay
+                  ? stay.netAmount != null
+                    ? formatCurrency(stay.netAmount, property?.currency)
+                    : stay.guestName
+                  : formatCurrency(cell?.nightlyRate ?? property?.basePrice ?? 0, property?.currency)}
+              </div>
             </Link>
           );
         })}
