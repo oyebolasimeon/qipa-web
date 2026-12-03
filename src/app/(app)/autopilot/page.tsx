@@ -40,21 +40,22 @@ function autonomyFromGuestReplyMode(mode: GuestReplyMode): ProductMode {
   return "ASSISTED";
 }
 
+/** Approval-before-send is opt-in (last). Default when enabling AI is Send automatically. */
 const REPLY_OPTIONS: Array<{ id: GuestReplyMode; title: string; hint: string }> = [
   {
     id: "off",
     title: "Off",
-    hint: "You reply to every guest message yourself.",
-  },
-  {
-    id: "approve",
-    title: "Ask before sending",
-    hint: "Ocupai drafts a reply. You approve, edit, or decline it in Pending drafts before it goes to the guest.",
+    hint: "You reply to every guest message yourself. This is the default until you enable AI.",
   },
   {
     id: "auto",
     title: "Send automatically",
-    hint: "Ocupai sends safe routine replies on its own. Riskier messages still wait for your approval.",
+    hint: "Recommended when you turn AI on. Ocupai sends safe routine replies on its own. Riskier messages still wait for your approval.",
+  },
+  {
+    id: "approve",
+    title: "Ask before sending",
+    hint: "Optional. Turn this on if you want to approve, edit, or decline every draft in Pending drafts before it goes to the guest.",
   },
 ];
 
