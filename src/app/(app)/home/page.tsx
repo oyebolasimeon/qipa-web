@@ -69,10 +69,12 @@ function HospitalityHome() {
         </Link>
       </div>
 
-      <div className="mb-4 flex items-center justify-between rounded-xl bg-[var(--primary-muted)] px-4 py-2.5 text-sm">
-        <span>{investor ? t("home.ownerBanner") : t("home.trialEnds")}</span>
-        <span className="font-semibold text-[var(--primary)]">{investor ? t("home.messageManager") : t("home.learnMore")}</span>
-      </div>
+      {investor ? (
+        <div className="mb-4 flex items-center justify-between rounded-xl bg-[var(--primary-muted)] px-4 py-2.5 text-sm">
+          <span>{t("home.ownerBanner")}</span>
+          <span className="font-semibold text-[var(--primary)]">{t("home.messageManager")}</span>
+        </div>
+      ) : null}
 
       <Link href="/chat" className="mb-6 block">
         <div className="rounded-2xl p-px" style={{ background: "linear-gradient(135deg, rgba(79,124,255,0.25), rgba(79,124,255,0.06))" }}>
