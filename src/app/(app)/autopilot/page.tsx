@@ -2,14 +2,13 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
 import { SkeletonKpis, SkeletonList } from "@/components/skeleton";
 import { Glass, Kpi, PageHeader } from "@/components/ui";
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 type ProductMode = "OBSERVE" | "COPILOT" | "ASSISTED" | "AUTOPILOT";
-const ADVANCED_MODES: ProductMode[] = ["COPILOT", "ASSISTED", "AUTOPILOT"];
+type GuestReplyMode = "off" | "approve" | "auto";
 
 type AutopilotSettings = {
   autonomyMode: ProductMode;
@@ -29,10 +28,39 @@ type AutopilotSettings = {
   };
 };
 
+function guestReplyModeFromAutonomy(mode: ProductMode | undefined): GuestReplyMode {
+  if (!mode || mode === "OBSERVE") return "off";
+  if (mode === "COPILOT") return "approve";
+  return "auto";
+}
+
+function autonomyFromGuestReplyMode(mode: GuestReplyMode): ProductMode {
+  if (mode === "off") return "OBSERVE";
+  if (mode === "approve") return "COPILOT";
+  return "ASSISTED";
+}
+
+const REPLY_OPTIONS: Array<{ id: GuestReplyMode; title: string; hint: string }> = [
+  {
+    id: "off",
+    title: "Off",
+    hint: "You reply to every guest message yourself.",
+  },
+  {
+    id: "approve",
+    title: "Ask before sending",
+    hint: "Ocupai drafts a reply. You approve, edit, or decline it in Pending drafts before it goes to the guest.",
+  },
+  {
+    id: "auto",
+    title: "Send automatically",
+    hint: "Ocupai sends safe routine replies on its own. Riskier messages still wait for your approval.",
+  },
+];
+
 export default function AutopilotPage() {
   const { session } = useAuth();
   const queryClient = useQueryClient();
-  const [showAdvanced, setShowAdvanced] = useState(false);
   const query = useQuery({
     queryKey: ["autopilot-settings", session?.organization.id],
     queryFn: () => apiRequest<AutopilotSettings>("/api/autopilot/settings", { token: session?.token }),
@@ -53,13 +81,14 @@ export default function AutopilotPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["autopilot-settings"] }),
   });
   const data = query.data;
-  const assistantOn = Boolean(data?.assistantEnabled ?? (data && data.autonomyMode !== "OBSERVE"));
+  const guestReplyMode = guestReplyModeFromAutonomy(data?.autonomyMode);
+  const assistantOn = guestReplyMode !== "off";
   const knowledgeGaps = data?.stats.propertiesMissingKnowledge ?? 0;
 
   if (query.isPending && !data) {
     return (
       <div>
-        <PageHeader title="Autopilot" subtitle="Let Ocupai answer routine guest messages for you" />
+        <PageHeader title="Autopilot" subtitle="Choose how Ocupai handles guest replies" />
         <SkeletonKpis count={2} />
         <SkeletonList rows={4} withAvatar={false} />
       </div>
@@ -68,28 +97,51 @@ export default function AutopilotPage() {
 
   return (
     <div>
-      <PageHeader title="Autopilot" subtitle="Let Ocupai answer routine guest messages for you" />
+      <PageHeader title="Autopilot" subtitle="Choose how Ocupai handles guest replies" />
       <Glass className="mb-4">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <div className="text-base font-semibold text-[var(--text)]">Ocupai answers guests</div>
-            <div className="mt-1 text-sm text-[var(--text-secondary)]">
-              Ocupai answers routine questions; money, safety, and anything uncertain come to you.
-            </div>
-            <div className="mt-2 text-xs text-[var(--text-muted)]">
-              {assistantOn
-                ? "On — routine replies send automatically"
-                : "Off — you reply to every guest message"}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => modeMutation.mutate(assistantOn ? "OBSERVE" : "ASSISTED")}
-            className={`filter-chip ${assistantOn ? "on" : ""}`}
-          >
-            {assistantOn ? "On" : "Off"}
-          </button>
+        <div className="text-base font-semibold text-[var(--text)]">Guest replies</div>
+        <div className="mt-1 text-sm text-[var(--text-secondary)]">
+          Money, safety, and anything uncertain still come to you — even when automatic send is on.
         </div>
+        <div className="mt-4 space-y-2">
+          {REPLY_OPTIONS.map((option) => {
+            const selected = guestReplyMode === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                disabled={modeMutation.isPending}
+                onClick={() => modeMutation.mutate(autonomyFromGuestReplyMode(option.id))}
+                className={`w-full rounded-xl border px-4 py-3 text-left transition ${
+                  selected
+                    ? "border-[var(--mist)] bg-[color-mix(in_srgb,var(--mist)_12%,transparent)]"
+                    : "border-[var(--border)] bg-[var(--surface-elevated)]"
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <span
+                    className={`inline-block h-4 w-4 rounded-full border-2 ${
+                      selected ? "border-[var(--mist)] bg-[var(--mist)]" : "border-[var(--border)]"
+                    }`}
+                  />
+                  <span
+                    className={`text-sm font-semibold ${
+                      selected ? "text-[var(--mist)]" : "text-[var(--text)]"
+                    }`}
+                  >
+                    {option.title}
+                  </span>
+                </div>
+                <p className="mt-1 pl-7 text-sm text-[var(--text-secondary)]">{option.hint}</p>
+              </button>
+            );
+          })}
+        </div>
+        {guestReplyMode === "approve" ? (
+          <Link href="/pending-drafts" className="mt-3 inline-block text-sm font-semibold text-[var(--mist)]">
+            Open pending drafts to approve or edit
+          </Link>
+        ) : null}
       </Glass>
       {assistantOn && knowledgeGaps > 0 ? (
         <Glass className="mb-4">
@@ -108,56 +160,28 @@ export default function AutopilotPage() {
           Review pending drafts
         </Link>
       ) : null}
-      {assistantOn ? (
-        <>
-          <button
-            type="button"
-            className="mb-3 text-[11px] font-medium uppercase tracking-[2.8px] text-[var(--text-muted)]"
-            onClick={() => setShowAdvanced((value) => !value)}
-          >
-            Advanced modes {showAdvanced ? "▲" : "▼"}
-          </button>
-          {showAdvanced ? (
-            <Glass className="mb-4">
-              <div className="filter-row mb-0">
-                {ADVANCED_MODES.map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => modeMutation.mutate(mode)}
-                    className={`filter-chip ${data?.autonomyMode === mode ? "on" : ""}`}
-                  >
-                    {mode}
-                  </button>
-                ))}
-              </div>
-            </Glass>
-          ) : null}
-          {(data?.policies ?? []).length ? (
-            <div className="list-stack">
-              {(data?.policies ?? []).map((policy) => (
-                <div key={policy.id} className="list-row">
-                  <div className="list-row-body">
-                    <div className="list-row-title">{policy.intent.replace(/_/g, " ")}</div>
-                    <div className="list-row-meta">
-                      {policy.mode} · confidence {Math.round(policy.minConfidence * 100)}% ·{" "}
-                      {policy.riskLevel}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      policyMutation.mutate({ intent: policy.intent, enabled: !policy.enabled })
-                    }
-                    className={`filter-chip ${policy.enabled ? "on" : ""}`}
-                  >
-                    {policy.enabled ? "On" : "Off"}
-                  </button>
+      {assistantOn && (data?.policies ?? []).length ? (
+        <div className="list-stack">
+          {(data?.policies ?? []).map((policy) => (
+            <div key={policy.id} className="list-row">
+              <div className="list-row-body">
+                <div className="list-row-title">{policy.intent.replace(/_/g, " ")}</div>
+                <div className="list-row-meta">
+                  confidence {Math.round(policy.minConfidence * 100)}% · {policy.riskLevel}
                 </div>
-              ))}
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  policyMutation.mutate({ intent: policy.intent, enabled: !policy.enabled })
+                }
+                className={`filter-chip ${policy.enabled ? "on" : ""}`}
+              >
+                {policy.enabled ? "On" : "Off"}
+              </button>
             </div>
-          ) : null}
-        </>
+          ))}
+        </div>
       ) : null}
     </div>
   );
