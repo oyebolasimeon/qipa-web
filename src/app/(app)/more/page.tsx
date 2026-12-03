@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { Button, Glass, IconTile, PageHeader } from "@/components/ui";
 import { mediaUrl } from "@/lib/api";
@@ -74,6 +74,24 @@ export default function MorePage() {
   const { session, signOut, deleteAccount } = useAuth();
   const { t } = useTranslation();
   const [showWorkspaces, setShowWorkspaces] = useState(false);
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!showWorkspaces) return;
+    const onPointerDown = (event: MouseEvent | TouchEvent) => {
+      if (!workspaceRef.current?.contains(event.target as Node)) setShowWorkspaces(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setShowWorkspaces(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("touchstart", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("touchstart", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [showWorkspaces]);
   const investor = isInvestor(session?.membership.role);
   const supported = isSupportedWorkspace(session?.organization.kind);
   const flatshares = isFlatsharesWorkspace(session?.organization.kind);
@@ -93,31 +111,36 @@ export default function MorePage() {
     <div>
       <div className="more-title-row">
         <PageHeader title={t("more.title")} subtitle={investor ? t("more.subtitleInvestor") : t("more.subtitle")} />
-        <button
-          type="button"
-          className="more-workspace-btn"
-          onClick={() => setShowWorkspaces((value) => !value)}
-          aria-expanded={showWorkspaces}
-          aria-label={t("workspaces.label")}
-        >
-          <span className="more-workspace-badge">{businessInitials(orgName)}</span>
-          <span className="more-workspace-caret">
-            <ChevronDown size={12} />
-          </span>
-        </button>
+        <div className="more-workspace-anchor" ref={workspaceRef}>
+          <button
+            type="button"
+            className="more-workspace-btn"
+            onClick={() => setShowWorkspaces((value) => !value)}
+            aria-expanded={showWorkspaces}
+            aria-label={t("workspaces.label")}
+          >
+            <span className="more-workspace-badge">{businessInitials(orgName)}</span>
+            <span className="more-workspace-caret">
+              <ChevronDown size={12} />
+            </span>
+          </button>
+          {showWorkspaces ? (
+            <div className="more-workspace-popover">
+              <Glass padding={16}>
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <div className="font-[family-name:var(--font-outfit)] text-base font-semibold">{t("workspaces.label")}</div>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowWorkspaces(false)}>
+                    Done
+                  </button>
+                </div>
+                <div className="more-workspace-popover-body">
+                  <WorkspaceSwitcher onSwitch={() => setShowWorkspaces(false)} />
+                </div>
+              </Glass>
+            </div>
+          ) : null}
+        </div>
       </div>
-
-      {showWorkspaces ? (
-        <Glass className="mb-4" padding={16}>
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <div className="font-[family-name:var(--font-outfit)] text-base font-semibold">{t("workspaces.label")}</div>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowWorkspaces(false)}>
-              Done
-            </button>
-          </div>
-          <WorkspaceSwitcher onSwitch={() => setShowWorkspaces(false)} />
-        </Glass>
-      ) : null}
 
       <Link href="/profile/edit" className="more-profile mb-4 block">
         <Glass accent padding={16}>
