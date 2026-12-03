@@ -241,6 +241,8 @@ export interface Conversation {
   staffLastReadAt?: string | null;
   unreadCount?: number;
   hasUnread?: boolean;
+  needsHumanReply?: boolean;
+  needsHumanReplyReason?: string;
   reservationId?: string;
   stay?: ConversationStay;
   guest?: { id?: string; fullName: string; email?: string; phone?: string };

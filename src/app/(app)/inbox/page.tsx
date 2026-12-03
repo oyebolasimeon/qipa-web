@@ -76,9 +76,11 @@ function InboxInner() {
           {rows.map((row) => {
             const name = row.guest?.fullName ?? t("common.guest");
             const unread = Boolean(row.hasUnread) || (row.unreadCount ?? 0) > 0;
+            const needsYou = Boolean(row.needsHumanReply);
             const urgency = stayUrgency(row.stay);
-            const urgencyLabel =
-              urgency?.kind === "in_house"
+            const urgencyLabel = needsYou
+              ? "Needs you"
+              : urgency?.kind === "in_house"
                 ? t("inbox.inHouse")
                 : urgency?.kind === "days"
                   ? urgency.days === 1
@@ -118,9 +120,11 @@ function InboxInner() {
                       {urgencyLabel ? (
                         <span
                           className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                            urgency?.kind === "in_house"
-                              ? "bg-[rgba(34,197,94,0.18)] text-[#22C55E]"
-                              : "bg-[rgba(79,124,255,0.16)] text-[var(--primary)]"
+                            needsYou
+                              ? "bg-[rgba(245,158,11,0.2)] text-[#F59E0B]"
+                              : urgency?.kind === "in_house"
+                                ? "bg-[rgba(34,197,94,0.18)] text-[#22C55E]"
+                                : "bg-[rgba(79,124,255,0.16)] text-[var(--primary)]"
                           }`}
                         >
                           {urgencyLabel}
