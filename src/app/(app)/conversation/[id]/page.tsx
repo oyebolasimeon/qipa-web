@@ -12,6 +12,15 @@ import { channelLabel } from "@/lib/i18n";
 import { ocupaiPropertyName } from "@/lib/property-name";
 import type { Conversation } from "@/lib/types";
 
+type PendingAction = {
+  id?: string;
+  _id?: string;
+  conversationId?: string;
+  actionKind?: string;
+  draftContent?: string;
+  status?: "APPROVAL_REQUIRED" | "EXECUTION_FAILED";
+};
+
 function messageCopyText(content?: string | null, translation?: string | null) {
   const body = content?.trim() && content.trim() !== "[Attachment]" ? content.trim() : "";
   return body || translation?.trim() || "";
@@ -41,6 +50,8 @@ export default function ConversationPage() {
   const queryClient = useQueryClient();
   const [reply, setReply] = useState("");
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
+  const [draftEditText, setDraftEditText] = useState("");
   const [showOriginalById, setShowOriginalById] = useState<Record<string, boolean>>({});
   const endRef = useRef<HTMLDivElement>(null);
   const { data, isPending } = useQuery({
@@ -49,6 +60,22 @@ export default function ConversationPage() {
     enabled: !!session?.token && !!id,
     refetchInterval: 8_000,
   });
+  const pendingDraftsQuery = useQuery({
+    queryKey: ["pending-drafts", "conversation", id],
+    queryFn: () =>
+      apiRequest<{ data: PendingAction[] }>(
+        `/api/autopilot/pending?conversationId=${encodeURIComponent(id)}`,
+        { token: session?.token },
+      ),
+    enabled: !!session?.token && !!id,
+    refetchInterval: 8_000,
+  });
+  const pendingReplyDraft = (pendingDraftsQuery.data?.data ?? []).find(
+    (item) =>
+      item.conversationId === id &&
+      item.actionKind === "SEND_GUEST_MESSAGE" &&
+      (item.status === undefined || item.status === "APPROVAL_REQUIRED"),
+  );
 
   const send = useMutation({
     mutationFn: (input: { content: string; tempId: string }) =>
@@ -130,6 +157,53 @@ export default function ConversationPage() {
     onError: (error: Error) => window.alert(error.message || "Could not delete message"),
   });
 
+  const approveDraft = useMutation({
+    mutationFn: (input: { draftId: string; editedContent?: string }) =>
+      apiRequest(`/api/autopilot/actions/${encodeURIComponent(input.draftId)}/approve`, {
+        method: "POST",
+        token: session?.token,
+        body: input.editedContent ? { editedContent: input.editedContent } : {},
+      }),
+    onSuccess: (_result, variables) => {
+      queryClient.setQueriesData<{ data: PendingAction[] }>(
+        { queryKey: ["pending-drafts"] },
+        (current) =>
+          current
+            ? { ...current, data: current.data.filter((item) => (item.id ?? item._id) !== variables.draftId) }
+            : current,
+      );
+      setEditingDraftId(null);
+      setDraftEditText("");
+      void queryClient.invalidateQueries({ queryKey: ["conversation", id] });
+      void queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      void queryClient.invalidateQueries({ queryKey: ["autopilot-settings"] });
+    },
+    onError: (error: Error) => window.alert(error.message || "Could not approve draft"),
+  });
+
+  const rejectDraft = useMutation({
+    mutationFn: (draftId: string) =>
+      apiRequest(`/api/autopilot/actions/${encodeURIComponent(draftId)}/reject`, {
+        method: "POST",
+        token: session?.token,
+        body: {},
+      }),
+    onSuccess: (_result, draftId) => {
+      queryClient.setQueriesData<{ data: PendingAction[] }>(
+        { queryKey: ["pending-drafts"] },
+        (current) =>
+          current
+            ? { ...current, data: current.data.filter((item) => (item.id ?? item._id) !== draftId) }
+            : current,
+      );
+      setEditingDraftId(null);
+      setDraftEditText("");
+      void queryClient.invalidateQueries({ queryKey: ["conversation", id] });
+      void queryClient.invalidateQueries({ queryKey: ["conversations"] });
+    },
+    onError: (error: Error) => window.alert(error.message || "Could not reject draft"),
+  });
+
   useEffect(() => {
     if (!data) return;
     queryClient.setQueriesData<{ data: Conversation[] }>({ queryKey: ["conversations"] }, (current) =>
@@ -176,6 +250,89 @@ export default function ConversationPage() {
       />
       <div className="chat-thread flex-1">
         {isPending && !data ? <SkeletonChat /> : null}
+        {pendingReplyDraft ? (
+          <div className="mb-3 rounded-xl border border-[rgba(79,124,255,0.35)] bg-[rgba(79,124,255,0.10)] p-3">
+            <div className="mb-1 text-xs font-bold uppercase tracking-wide text-[var(--primary)]">
+              AI draft awaiting your approval
+            </div>
+            <p className="whitespace-pre-wrap text-sm text-[var(--text)]">
+              {pendingReplyDraft.draftContent?.trim() || "No draft text"}
+            </p>
+            {editingDraftId === (pendingReplyDraft.id ?? pendingReplyDraft._id ?? null) ? (
+              <div className="mt-2">
+                <textarea
+                  className="field min-h-[90px] w-full"
+                  value={draftEditText}
+                  onChange={(event) => setDraftEditText(event.target.value)}
+                />
+                <div className="mt-2 flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    loading={approveDraft.isPending}
+                    onClick={() => {
+                      const draftId = pendingReplyDraft.id ?? pendingReplyDraft._id;
+                      if (!draftId) return;
+                      approveDraft.mutate({
+                        draftId,
+                        editedContent: draftEditText.trim() || undefined,
+                      });
+                    }}
+                  >
+                    Approve & send
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setEditingDraftId(null);
+                      setDraftEditText("");
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  loading={approveDraft.isPending}
+                  onClick={() => {
+                    const draftId = pendingReplyDraft.id ?? pendingReplyDraft._id;
+                    if (!draftId) return;
+                    approveDraft.mutate({ draftId });
+                  }}
+                >
+                  Approve & send
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    const draftId = pendingReplyDraft.id ?? pendingReplyDraft._id;
+                    if (!draftId) return;
+                    setEditingDraftId(draftId);
+                    setDraftEditText(pendingReplyDraft.draftContent?.trim() ?? "");
+                  }}
+                >
+                  Edit
+                </Button>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  loading={rejectDraft.isPending}
+                  onClick={() => {
+                    const draftId = pendingReplyDraft.id ?? pendingReplyDraft._id;
+                    if (!draftId) return;
+                    rejectDraft.mutate(draftId);
+                  }}
+                >
+                  Reject
+                </Button>
+              </div>
+            )}
+          </div>
+        ) : null}
         {(data?.messages ?? []).map((message) => {
           const outbound = message.direction === "OUTBOUND" || message.senderType === "STAFF" || message.senderType === "AI";
           const fromAi = message.senderType === "AI";
