@@ -1,8 +1,9 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
+import { ArrowUp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button, PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
@@ -65,9 +66,16 @@ export default function ChatPage() {
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={(event) => event.key === "Enter" && send()}
         />
-        <Button size="sm" loading={chat.isPending} onClick={send}>
-          Send
-        </Button>
+        <button
+          type="button"
+          className="chat-send"
+          aria-label="Send message"
+          aria-busy={chat.isPending || undefined}
+          disabled={chat.isPending}
+          onClick={send}
+        >
+          {chat.isPending ? <span className="btn-spinner" aria-hidden /> : <ArrowUp size={18} strokeWidth={2.25} />}
+        </button>
       </div>
     </div>
   );
