@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { SkeletonList } from "@/components/skeleton";
 import { EmptyState, PageHeader } from "@/components/ui";
@@ -65,6 +66,16 @@ function InboxInner() {
   const queryClient = useQueryClient();
   const { data, isPending } = useQuery(conversationsQuery(session?.organization.id, session?.token));
   const rows = data?.data ?? [];
+  const [search, setSearch] = useState("");
+  const filteredRows = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return rows;
+    return rows.filter((row) => {
+      const guest = row.guest?.fullName?.toLowerCase() ?? "";
+      const property = ocupaiPropertyName(row.property).toLowerCase();
+      return guest.includes(query) || property.includes(query);
+    });
+  }, [rows, search]);
 
   const markUnread = useMutation({
     mutationFn: (id: string) =>
@@ -99,13 +110,24 @@ function InboxInner() {
   return (
     <div>
       <PageHeader title={t("inbox.title")} subtitle={t("inbox.subtitle")} />
+      <div className="mb-3">
+        <input
+          className="field w-full"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder={t("inbox.searchPlaceholder")}
+        />
+      </div>
       {isPending ? <SkeletonList rows={7} /> : null}
-      {rows.length === 0 && !isPending ? <EmptyState title={t("inbox.empty")} /> : null}
-      {rows.length ? (
+      {filteredRows.length === 0 && !isPending ? (
+        <EmptyState title={search.trim() ? t("inbox.emptySearch") : t("inbox.empty")} />
+      ) : null}
+      {filteredRows.length ? (
         <div className="list-stack">
-          {rows.map((row) => {
+          {filteredRows.map((row) => {
             const name = row.guest?.fullName ?? t("common.guest");
             const unread = Boolean(row.hasUnread) || (row.unreadCount ?? 0) > 0;
+            const unreadCount = Math.max(row.unreadCount ?? 1, 1);
             const needsYou = Boolean(row.needsHumanReply);
             const phase = needsYou ? null : inboxStayPhase(row.stay);
             const phaseLabel = needsYou
@@ -127,15 +149,19 @@ function InboxInner() {
                   <div className="list-row-body min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-3">
                       <div className={`list-row-title ${unread ? "font-bold" : ""}`}>
-                        {unread ? (
-                          <span className="mr-2 inline-block h-2 w-2 rounded-full bg-[var(--primary)]" />
-                        ) : null}
                         {name}
                       </div>
-                      <div
-                        className={`shrink-0 text-xs ${unread ? "font-semibold text-[var(--primary)]" : "text-[var(--text-muted)]"}`}
-                      >
-                        {row.lastMessageAt ? formatWhen(row.lastMessageAt) : ""}
+                      <div className="flex shrink-0 items-center gap-2">
+                        <div
+                          className={`text-xs ${unread ? "font-semibold text-[var(--primary)]" : "text-[var(--text-muted)]"}`}
+                        >
+                          {row.lastMessageAt ? formatWhen(row.lastMessageAt) : ""}
+                        </div>
+                        {unread ? (
+                          <span className="inline-flex min-w-[22px] items-center justify-center rounded-full bg-[var(--primary)] px-1.5 py-0.5 text-[11px] font-bold text-white">
+                            {unreadCount > 99 ? "99+" : unreadCount}
+                          </span>
+                        ) : null}
                       </div>
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-2">

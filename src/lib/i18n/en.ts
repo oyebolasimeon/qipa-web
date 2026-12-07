@@ -475,7 +475,7 @@ export const en = {
     subtitle: 'Guest conversations across all channels',
     empty: 'No conversations yet. Airbnb guest messages appear here after you connect Airbnb.',
     searchPlaceholder: 'Search guest name',
-    noSearchResults: 'No guests match "{{query}}".',
+    emptySearch: 'No guests match that search.',
     unread: 'Unread',
     unreadCount: '{{count}} new',
     markUnread: 'Mark as unread',
