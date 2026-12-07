@@ -232,7 +232,11 @@ export default function ConversationPage() {
         token: session?.token,
         body: {},
       }),
-    onSuccess: (_result, draftId) => {
+    onMutate: async (draftId) => {
+      await queryClient.cancelQueries({ queryKey: ["pending-drafts"] });
+      const previous = queryClient.getQueriesData<{ data: PendingAction[] }>({
+        queryKey: ["pending-drafts"],
+      });
       queryClient.setQueriesData<{ data: PendingAction[] }>(
         { queryKey: ["pending-drafts"] },
         (current) =>
@@ -242,10 +246,19 @@ export default function ConversationPage() {
       );
       setEditingDraftId(null);
       setDraftEditText("");
+      return { previous };
+    },
+    onError: (error: Error, _draftId, context) => {
+      for (const [key, data] of context?.previous ?? []) {
+        queryClient.setQueryData(key, data);
+      }
+      window.alert(error.message || "Could not reject draft");
+    },
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["conversation", id] });
       void queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      void queryClient.invalidateQueries({ queryKey: ["pending-drafts"] });
     },
-    onError: (error: Error) => window.alert(error.message || "Could not reject draft"),
   });
 
   useEffect(() => {

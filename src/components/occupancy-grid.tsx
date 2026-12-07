@@ -28,10 +28,18 @@ function clipSpan(days: string[], checkIn: string, checkOut: string) {
   const endKey = dateKey(checkOut);
   const first = days[0];
   const last = days[days.length - 1];
-  if (endKey <= first || startKey > last) return null;
+  // Include the checkout day so same-day turnover (checkout + check-in) is visible.
+  if (endKey < first || startKey > last) return null;
   const start = startKey <= first ? 0 : days.indexOf(startKey);
-  const end = endKey > last ? days.length : days.indexOf(endKey);
-  if (start < 0 || end < 0 || end <= start) return null;
+  let end: number;
+  if (endKey > last) {
+    end = days.length;
+  } else {
+    const checkoutIndex = days.indexOf(endKey);
+    if (checkoutIndex < 0) return null;
+    end = checkoutIndex + 1;
+  }
+  if (start < 0 || end <= start) return null;
   return { start, end };
 }
 
@@ -181,20 +189,38 @@ function Lane({
           {t("calendar.stopSell")}
         </span>
       ))}
-      {booked.map(({ reservation, start, end }) => (
-        <Link
-          key={reservation.id}
-          href={`/reservation/${reservation.id}`}
-          className="occ-bar"
-          style={{
-            left: start * DAY + GUTTER,
-            width: Math.max((end - start) * DAY - GUTTER * 2, 48),
-            background: bookingSourceColor(reservation.source),
-          }}
-        >
-          {reservation.guestName}
-        </Link>
-      ))}
+      {booked.map(({ reservation, start, end }) => {
+        const lastDay = end - 1;
+        const sharesCheckout = booked.some(
+          (other) => other.reservation.id !== reservation.id && other.start === lastDay,
+        );
+        const sharesCheckin = booked.some(
+          (other) => other.reservation.id !== reservation.id && other.end - 1 === start,
+        );
+        let left = start * DAY + GUTTER;
+        let width = Math.max((end - start) * DAY - GUTTER * 2, 48);
+        if (sharesCheckin) {
+          left += DAY / 2;
+          width = Math.max(width - DAY / 2, 24);
+        }
+        if (sharesCheckout) {
+          width = Math.max(width - DAY / 2, 24);
+        }
+        return (
+          <Link
+            key={reservation.id}
+            href={`/reservation/${reservation.id}`}
+            className="occ-bar"
+            style={{
+              left,
+              width,
+              background: bookingSourceColor(reservation.source),
+            }}
+          >
+            {reservation.guestName}
+          </Link>
+        );
+      })}
     </div>
   );
 }
