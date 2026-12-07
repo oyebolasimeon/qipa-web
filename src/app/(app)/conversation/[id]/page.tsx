@@ -18,8 +18,26 @@ type PendingAction = {
   conversationId?: string;
   actionKind?: string;
   draftContent?: string;
+  sourceMessageId?: string;
   status?: "APPROVAL_REQUIRED" | "EXECUTION_FAILED";
 };
+
+function shouldShowDraftAfterMessage(
+  message: { id: string; direction: string },
+  index: number,
+  messages: Array<{ id: string; direction: string }>,
+  draft?: PendingAction,
+) {
+  if (!draft) return false;
+  const sourceId = draft.sourceMessageId?.trim();
+  if (sourceId) return message.id === sourceId;
+  let lastInbound = -1;
+  for (let i = 0; i < messages.length; i += 1) {
+    if (messages[i]?.direction === "INBOUND") lastInbound = i;
+  }
+  if (lastInbound >= 0) return index === lastInbound;
+  return index === messages.length - 1;
+}
 
 function messageCopyText(content?: string | null, translation?: string | null) {
   const body = content?.trim() && content.trim() !== "[Attachment]" ? content.trim() : "";
@@ -250,90 +268,8 @@ export default function ConversationPage() {
       />
       <div className="chat-thread flex-1">
         {isPending && !data ? <SkeletonChat /> : null}
-        {pendingReplyDraft ? (
-          <div className="mb-3 rounded-xl border border-[rgba(79,124,255,0.35)] bg-[rgba(79,124,255,0.10)] p-3">
-            <div className="mb-1 text-xs font-bold uppercase tracking-wide text-[var(--primary)]">
-              AI draft awaiting your approval
-            </div>
-            <p className="whitespace-pre-wrap text-sm text-[var(--text)]">
-              {pendingReplyDraft.draftContent?.trim() || "No draft text"}
-            </p>
-            {editingDraftId === (pendingReplyDraft.id ?? pendingReplyDraft._id ?? null) ? (
-              <div className="mt-2">
-                <textarea
-                  className="field min-h-[90px] w-full"
-                  value={draftEditText}
-                  onChange={(event) => setDraftEditText(event.target.value)}
-                />
-                <div className="mt-2 flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    loading={approveDraft.isPending}
-                    onClick={() => {
-                      const draftId = pendingReplyDraft.id ?? pendingReplyDraft._id;
-                      if (!draftId) return;
-                      approveDraft.mutate({
-                        draftId,
-                        editedContent: draftEditText.trim() || undefined,
-                      });
-                    }}
-                  >
-                    Approve & send
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setEditingDraftId(null);
-                      setDraftEditText("");
-                    }}
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Button
-                  size="sm"
-                  loading={approveDraft.isPending}
-                  onClick={() => {
-                    const draftId = pendingReplyDraft.id ?? pendingReplyDraft._id;
-                    if (!draftId) return;
-                    approveDraft.mutate({ draftId });
-                  }}
-                >
-                  Approve & send
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    const draftId = pendingReplyDraft.id ?? pendingReplyDraft._id;
-                    if (!draftId) return;
-                    setEditingDraftId(draftId);
-                    setDraftEditText(pendingReplyDraft.draftContent?.trim() ?? "");
-                  }}
-                >
-                  Edit
-                </Button>
-                <Button
-                  size="sm"
-                  variant="danger"
-                  loading={rejectDraft.isPending}
-                  onClick={() => {
-                    const draftId = pendingReplyDraft.id ?? pendingReplyDraft._id;
-                    if (!draftId) return;
-                    rejectDraft.mutate(draftId);
-                  }}
-                >
-                  Reject
-                </Button>
-              </div>
-            )}
-          </div>
-        ) : null}
-        {(data?.messages ?? []).map((message) => {
+        {(data?.messages ?? []).map((message, index) => {
+          const threadMessages = data?.messages ?? [];
           const outbound = message.direction === "OUTBOUND" || message.senderType === "STAFF" || message.senderType === "AI";
           const fromAi = message.senderType === "AI";
           const translation = message.translation?.text?.trim() ? message.translation : undefined;
@@ -346,7 +282,8 @@ export default function ConversationPage() {
                 : "";
           const copyValue = messageCopyText(bodyText, translation?.text);
           return (
-            <div key={message.id} className={`bubble ${outbound ? "bubble-out" : "bubble-in"}`}>
+            <div key={message.id}>
+            <div className={`bubble ${outbound ? "bubble-out" : "bubble-in"}`}>
               <div className="bubble-meta">
                 <span>
                   {message.senderName ?? message.senderType} · {formatWhen(message.sentAt)}
@@ -426,6 +363,90 @@ export default function ConversationPage() {
                   </button>
                 </div>
               ) : null}
+            </div>
+            {shouldShowDraftAfterMessage(message, index, threadMessages, pendingReplyDraft) ? (
+              <div className="bubble bubble-out mb-3 rounded-xl border border-[rgba(79,124,255,0.35)] bg-[rgba(79,124,255,0.10)]">
+                <div className="mb-1 text-xs font-bold uppercase tracking-wide text-[var(--primary)]">
+                  Ocupai suggests
+                </div>
+                <p className="whitespace-pre-wrap text-sm text-[var(--text)]">
+                  {pendingReplyDraft?.draftContent?.trim() || "No draft text"}
+                </p>
+                {editingDraftId === (pendingReplyDraft?.id ?? pendingReplyDraft?._id ?? null) ? (
+                  <div className="mt-2">
+                    <textarea
+                      className="field min-h-[90px] w-full"
+                      value={draftEditText}
+                      onChange={(event) => setDraftEditText(event.target.value)}
+                    />
+                    <div className="mt-2 flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        loading={approveDraft.isPending}
+                        onClick={() => {
+                          const draftId = pendingReplyDraft?.id ?? pendingReplyDraft?._id;
+                          if (!draftId) return;
+                          approveDraft.mutate({
+                            draftId,
+                            editedContent: draftEditText.trim() || undefined,
+                          });
+                        }}
+                      >
+                        Approve & send
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setEditingDraftId(null);
+                          setDraftEditText("");
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      loading={approveDraft.isPending}
+                      onClick={() => {
+                        const draftId = pendingReplyDraft?.id ?? pendingReplyDraft?._id;
+                        if (!draftId) return;
+                        approveDraft.mutate({ draftId });
+                      }}
+                    >
+                      Send this
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        const draftId = pendingReplyDraft?.id ?? pendingReplyDraft?._id;
+                        if (!draftId) return;
+                        setEditingDraftId(draftId);
+                        setDraftEditText(pendingReplyDraft?.draftContent?.trim() ?? "");
+                      }}
+                    >
+                      Edit first
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      loading={rejectDraft.isPending}
+                      onClick={() => {
+                        const draftId = pendingReplyDraft?.id ?? pendingReplyDraft?._id;
+                        if (!draftId) return;
+                        rejectDraft.mutate(draftId);
+                      }}
+                    >
+                      Reject
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ) : null}
             </div>
           );
         })}
