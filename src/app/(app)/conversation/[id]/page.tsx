@@ -39,6 +39,32 @@ function shouldShowDraftAfterMessage(
   return index === messages.length - 1;
 }
 
+function quoteText(
+  messages: Array<{ id: string; content?: string; translation?: { text?: string } }>,
+  messageId?: string,
+) {
+  if (!messageId) return "";
+  const row = messages.find((item) => item.id === messageId);
+  if (!row) return "";
+  const translated = row.translation?.text?.trim();
+  const content = row.content?.trim();
+  const text = translated || (content && content !== "[Attachment]" ? content : "");
+  return text.replace(/\s+/g, " ").trim().slice(0, 140);
+}
+
+function ReplyQuote({ author, text }: { author: string; text: string }) {
+  if (!text.trim()) return null;
+  return (
+    <div className="mb-2 flex overflow-hidden rounded-lg bg-[var(--surface-elevated)]">
+      <div className="w-1 shrink-0 bg-[var(--primary)]" />
+      <div className="min-w-0 flex-1 px-2 py-1.5">
+        <div className="truncate text-[12px] font-bold text-[var(--primary)]">Replying to {author}</div>
+        <div className="line-clamp-2 text-[13px] text-[var(--text-secondary)]">{text}</div>
+      </div>
+    </div>
+  );
+}
+
 function messageCopyText(content?: string | null, translation?: string | null) {
   const body = content?.trim() && content.trim() !== "[Attachment]" ? content.trim() : "";
   return body || translation?.trim() || "";
@@ -270,6 +296,7 @@ export default function ConversationPage() {
         {isPending && !data ? <SkeletonChat /> : null}
         {(data?.messages ?? []).map((message, index) => {
           const threadMessages = data?.messages ?? [];
+          const guestName = data?.guest?.fullName ?? "Guest";
           const outbound = message.direction === "OUTBOUND" || message.senderType === "STAFF" || message.senderType === "AI";
           const fromAi = message.senderType === "AI";
           const translation = message.translation?.text?.trim() ? message.translation : undefined;
@@ -341,6 +368,16 @@ export default function ConversationPage() {
                   <CopyMessage text={copyValue} />
                 ) : null}
               </div>
+              {message.replyToMessageId ? (
+                <ReplyQuote
+                  author={
+                    threadMessages.find((row) => row.id === message.replyToMessageId)?.senderType === "GUEST"
+                      ? guestName
+                      : threadMessages.find((row) => row.id === message.replyToMessageId)?.senderName || guestName
+                  }
+                  text={quoteText(threadMessages, message.replyToMessageId)}
+                />
+              ) : null}
               {fromAi ? (
                 <div className="mb-1 text-[11px] font-semibold text-[var(--primary)]">🤖 Sent by AI</div>
               ) : null}
@@ -366,6 +403,15 @@ export default function ConversationPage() {
             </div>
             {shouldShowDraftAfterMessage(message, index, threadMessages, pendingReplyDraft) ? (
               <div className="bubble bubble-out mb-3 rounded-xl border border-[rgba(79,124,255,0.35)] bg-[rgba(79,124,255,0.10)]">
+                <ReplyQuote
+                  author={guestName}
+                  text={
+                    quoteText(threadMessages, pendingReplyDraft?.sourceMessageId) ||
+                    bodyText ||
+                    message.content ||
+                    ""
+                  }
+                />
                 <div className="mb-1 text-xs font-bold uppercase tracking-wide text-[var(--primary)]">
                   Ocupai suggests
                 </div>

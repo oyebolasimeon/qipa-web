@@ -254,6 +254,7 @@ export interface Conversation {
     senderName?: string;
     translation?: { text: string; sourceLanguage: string };
     content: string;
+    replyToMessageId?: string;
     sentAt: string;
     deliveryState?: "PENDING" | "SENT" | "DELIVERED" | "FAILED";
   }>;
