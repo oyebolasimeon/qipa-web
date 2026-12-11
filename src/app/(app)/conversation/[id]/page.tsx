@@ -39,6 +39,19 @@ function shouldShowDraftAfterMessage(
   return index === messages.length - 1;
 }
 
+function guestLanguageForDraft(
+  messages: Array<{ id: string; direction?: string; translation?: { sourceLanguage?: string } }>,
+  draft?: PendingAction,
+) {
+  const sourceId = draft?.sourceMessageId?.trim();
+  const source =
+    (sourceId ? messages.find((item) => item.id === sourceId) : undefined) ??
+    [...messages].reverse().find((item) => item.direction === "INBOUND");
+  const language = source?.translation?.sourceLanguage?.trim();
+  if (!language || language.toLowerCase() === "english") return null;
+  return language;
+}
+
 function quoteText(
   messages: Array<{ id: string; content?: string; translation?: { text?: string } }>,
   messageId?: string,
@@ -96,6 +109,8 @@ export default function ConversationPage() {
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
   const [draftEditText, setDraftEditText] = useState("");
+  const [draftOverrideText, setDraftOverrideText] = useState<string | null>(null);
+  const [draftShownLanguage, setDraftShownLanguage] = useState<string | null>(null);
   const [showOriginalById, setShowOriginalById] = useState<Record<string, boolean>>({});
   const endRef = useRef<HTMLDivElement>(null);
   const { data, isPending } = useQuery({
@@ -120,6 +135,15 @@ export default function ConversationPage() {
       item.actionKind === "SEND_GUEST_MESSAGE" &&
       (item.status === undefined || item.status === "APPROVAL_REQUIRED"),
   );
+  const pendingDraftId = pendingReplyDraft?.id ?? pendingReplyDraft?._id ?? null;
+  const englishDraftText = pendingReplyDraft?.draftContent?.trim() ?? "";
+  const displayedDraftText = draftOverrideText?.trim() || englishDraftText;
+  const guestDraftLanguage = guestLanguageForDraft(data?.messages ?? [], pendingReplyDraft);
+
+  useEffect(() => {
+    setDraftOverrideText(null);
+    setDraftShownLanguage(null);
+  }, [pendingDraftId]);
 
   const send = useMutation({
     mutationFn: (input: { content: string; tempId: string }) =>
@@ -218,11 +242,31 @@ export default function ConversationPage() {
       );
       setEditingDraftId(null);
       setDraftEditText("");
+      setDraftOverrideText(null);
+      setDraftShownLanguage(null);
       void queryClient.invalidateQueries({ queryKey: ["conversation", id] });
       void queryClient.invalidateQueries({ queryKey: ["conversations"] });
       void queryClient.invalidateQueries({ queryKey: ["autopilot-settings"] });
     },
     onError: (error: Error) => window.alert(error.message || "Could not approve draft"),
+  });
+
+  const translateDraft = useMutation({
+    mutationFn: (input: { content: string; targetLanguage: string }) =>
+      apiRequest<{ text: string; targetLanguage: string }>(
+        `/api/conversations/${encodeURIComponent(id)}/translate-reply`,
+        {
+          method: "POST",
+          token: session?.token,
+          body: input,
+        },
+      ),
+    onSuccess: (result) => {
+      setDraftOverrideText(result.text);
+      setDraftShownLanguage(result.targetLanguage);
+      if (editingDraftId) setDraftEditText(result.text);
+    },
+    onError: (error: Error) => window.alert(error.message || "Could not translate draft"),
   });
 
   const rejectDraft = useMutation({
@@ -246,6 +290,8 @@ export default function ConversationPage() {
       );
       setEditingDraftId(null);
       setDraftEditText("");
+      setDraftOverrideText(null);
+      setDraftShownLanguage(null);
       return { previous };
     },
     onError: (error: Error, _draftId, context) => {
@@ -429,9 +475,34 @@ export default function ConversationPage() {
                   Ocupai suggests
                 </div>
                 <p className="whitespace-pre-wrap text-sm text-[var(--text)]">
-                  {pendingReplyDraft?.draftContent?.trim() || "No draft text"}
+                  {displayedDraftText || "No draft text"}
                 </p>
-                {editingDraftId === (pendingReplyDraft?.id ?? pendingReplyDraft?._id ?? null) ? (
+                {guestDraftLanguage ? (
+                  <button
+                    type="button"
+                    className="mt-2 text-xs font-semibold text-[var(--primary)]"
+                    disabled={translateDraft.isPending || !englishDraftText}
+                    onClick={() => {
+                      if (draftShownLanguage) {
+                        setDraftOverrideText(null);
+                        setDraftShownLanguage(null);
+                        if (editingDraftId) setDraftEditText(englishDraftText);
+                        return;
+                      }
+                      translateDraft.mutate({
+                        content: englishDraftText,
+                        targetLanguage: guestDraftLanguage,
+                      });
+                    }}
+                  >
+                    {translateDraft.isPending
+                      ? "Translating…"
+                      : draftShownLanguage
+                        ? "Show English"
+                        : `Translate to ${guestDraftLanguage}`}
+                  </button>
+                ) : null}
+                {editingDraftId === pendingDraftId ? (
                   <div className="mt-2">
                     <textarea
                       className="field min-h-[90px] w-full"
@@ -443,10 +514,9 @@ export default function ConversationPage() {
                         size="sm"
                         loading={approveDraft.isPending}
                         onClick={() => {
-                          const draftId = pendingReplyDraft?.id ?? pendingReplyDraft?._id;
-                          if (!draftId) return;
+                          if (!pendingDraftId) return;
                           approveDraft.mutate({
-                            draftId,
+                            draftId: pendingDraftId,
                             editedContent: draftEditText.trim() || undefined,
                           });
                         }}
@@ -471,9 +541,15 @@ export default function ConversationPage() {
                       size="sm"
                       loading={approveDraft.isPending}
                       onClick={() => {
-                        const draftId = pendingReplyDraft?.id ?? pendingReplyDraft?._id;
-                        if (!draftId) return;
-                        approveDraft.mutate({ draftId });
+                        if (!pendingDraftId) return;
+                        const edited =
+                          draftOverrideText && draftOverrideText.trim() !== englishDraftText
+                            ? draftOverrideText.trim()
+                            : undefined;
+                        approveDraft.mutate({
+                          draftId: pendingDraftId,
+                          editedContent: edited,
+                        });
                       }}
                     >
                       Send this
@@ -482,10 +558,9 @@ export default function ConversationPage() {
                       size="sm"
                       variant="ghost"
                       onClick={() => {
-                        const draftId = pendingReplyDraft?.id ?? pendingReplyDraft?._id;
-                        if (!draftId) return;
-                        setEditingDraftId(draftId);
-                        setDraftEditText(pendingReplyDraft?.draftContent?.trim() ?? "");
+                        if (!pendingDraftId) return;
+                        setEditingDraftId(pendingDraftId);
+                        setDraftEditText(displayedDraftText);
                       }}
                     >
                       Edit first
@@ -495,9 +570,8 @@ export default function ConversationPage() {
                       variant="danger"
                       loading={rejectDraft.isPending}
                       onClick={() => {
-                        const draftId = pendingReplyDraft?.id ?? pendingReplyDraft?._id;
-                        if (!draftId) return;
-                        rejectDraft.mutate(draftId);
+                        if (!pendingDraftId) return;
+                        rejectDraft.mutate(pendingDraftId);
                       }}
                     >
                       Reject

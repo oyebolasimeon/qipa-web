@@ -2,13 +2,16 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { SkeletonDetail } from "@/components/skeleton";
 import { Button, ErrorBanner, Field, FormSelect, Glass, PageHeader } from "@/components/ui";
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
 import { canManageAutomations } from "@/lib/roles";
+
+type BookingComRateOption = { id: string; title: string; readOnly: boolean };
+type BookingComRoomOption = { id: string; title: string; rates: BookingComRateOption[] };
 
 type BookingComMapping = {
   roomTypeCode: string;
@@ -31,7 +34,10 @@ type BookingComSettings =
       machineAccount: string | null;
       sendEmailNotifications: boolean;
       email: string;
+      selectedRoomId: string | null;
+      selectedRateId: string | null;
       mappings: BookingComMapping[];
+      availableRooms: BookingComRoomOption[];
     };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -73,16 +79,54 @@ export default function BookingComSettingsPage() {
   });
 
   const saved = query.data?.linked ? query.data : null;
+  const [active, setActive] = useState(true);
   const [notify, setNotify] = useState(false);
   const [email, setEmail] = useState("");
-  useEffect(() => {
-    if (saved) {
-      setNotify(saved.sendEmailNotifications);
-      setEmail(saved.email);
-    }
-  }, [saved?.sendEmailNotifications, saved?.email]);
+  const [roomId, setRoomId] = useState("");
+  const [rateId, setRateId] = useState("");
 
-  const changed = saved ? notify !== saved.sendEmailNotifications || email.trim() !== saved.email : false;
+  useEffect(() => {
+    if (!saved) return;
+    setActive(saved.isActive);
+    setNotify(saved.sendEmailNotifications);
+    setEmail(saved.email);
+    setRoomId(saved.selectedRoomId ?? saved.availableRooms[0]?.id ?? "");
+    setRateId(saved.selectedRateId ?? "");
+  }, [
+    saved?.isActive,
+    saved?.sendEmailNotifications,
+    saved?.email,
+    saved?.selectedRoomId,
+    saved?.selectedRateId,
+    saved?.availableRooms,
+  ]);
+
+  const rooms = saved?.availableRooms ?? [];
+  const selectedRoom = useMemo(() => rooms.find((room) => room.id === roomId) ?? rooms[0], [rooms, roomId]);
+  const rateOptions = selectedRoom?.rates ?? [];
+
+  useEffect(() => {
+    if (!selectedRoom) return;
+    if (!rateOptions.some((rate) => rate.id === rateId)) {
+      const preferred =
+        rateOptions.find((rate) => rate.id === saved?.selectedRateId) ??
+        rateOptions.find((rate) => !rate.readOnly) ??
+        rateOptions[0];
+      setRateId(preferred?.id ?? "");
+    }
+  }, [selectedRoom?.id, rateOptions, rateId, saved?.selectedRateId]);
+
+  const mappingChanged =
+    Boolean(saved) &&
+    Boolean(roomId) &&
+    Boolean(rateId) &&
+    (roomId !== (saved?.selectedRoomId ?? "") || rateId !== (saved?.selectedRateId ?? ""));
+  const changed =
+    Boolean(saved) &&
+    (active !== saved!.isActive ||
+      notify !== saved!.sendEmailNotifications ||
+      email.trim() !== saved!.email ||
+      mappingChanged);
   const emailInvalid = notify && !EMAIL_RE.test(email.trim());
 
   const save = useMutation({
@@ -90,7 +134,12 @@ export default function BookingComSettingsPage() {
       apiRequest<BookingComSettings>(`/api/properties/${id}/booking-com-settings`, {
         method: "PUT",
         token: session?.token,
-        body: { sendEmailNotifications: notify, email: email.trim() },
+        body: {
+          sendEmailNotifications: notify,
+          email: email.trim(),
+          isActive: active,
+          ...(mappingChanged ? { roomId, rateId } : {}),
+        },
       }),
     onSuccess: (data) => {
       queryClient.setQueryData(queryKey, data);
@@ -135,7 +184,17 @@ export default function BookingComSettingsPage() {
       ) : null}
 
       <Section title={t("bookingComSettings.title")}>
-        <Row label={t("bookingComSettings.status")} value={info.isActive ? t("bookingComSettings.active") : t("bookingComSettings.paused")} />
+        <div className={canEdit ? undefined : "pointer-events-none opacity-60"}>
+          <FormSelect
+            label={t("bookingComSettings.sendingToggle")}
+            value={active ? "yes" : "no"}
+            options={[
+              { value: "yes", label: t("bookingComSettings.active") },
+              { value: "no", label: t("bookingComSettings.paused") },
+            ]}
+            onChange={(next) => setActive(next === "yes")}
+          />
+        </div>
         <Row label={t("bookingComSettings.hotelId")} value={info.hotelId} />
         <Row label={t("bookingComSettings.currency")} value={info.currency || "—"} />
         <Row
@@ -145,7 +204,27 @@ export default function BookingComSettingsPage() {
       </Section>
 
       <Section title={t("bookingComSettings.sectionMappings")} hint={t("bookingComSettings.mappingsHint")}>
-        {info.mappings.length === 0 ? (
+        {rooms.length > 0 && canEdit ? (
+          <>
+            <FormSelect
+              label={t("bookingComSettings.roomLabel")}
+              value={selectedRoom?.id ?? ""}
+              options={rooms.map((room) => ({ value: room.id, label: room.title || room.id }))}
+              onChange={setRoomId}
+            />
+            <FormSelect
+              label={t("bookingComSettings.rateLabel")}
+              value={rateId}
+              options={rateOptions.map((rate) => ({
+                value: rate.id,
+                label: rate.readOnly
+                  ? `${rate.title || rate.id} (${t("bookingComSettings.readOnlyRate")})`
+                  : rate.title || rate.id,
+              }))}
+              onChange={setRateId}
+            />
+          </>
+        ) : info.mappings.length === 0 ? (
           <p className="text-sm text-[var(--text-secondary)]">{t("bookingComSettings.noMappings")}</p>
         ) : (
           info.mappings.map((m, index) => (
@@ -200,7 +279,7 @@ export default function BookingComSettingsPage() {
           <Button
             className="w-full"
             loading={save.isPending}
-            disabled={!changed || emailInvalid}
+            disabled={!changed || emailInvalid || (rooms.length > 0 && (!roomId || !rateId))}
             onClick={() => {
               setNotice("");
               setError("");
