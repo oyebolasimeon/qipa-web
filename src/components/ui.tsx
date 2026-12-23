@@ -288,7 +288,7 @@ export function PageHeader({
   const showBack = !ROOT_PATHS.has(pathname);
 
   return (
-    <div className="mb-5 flex items-start justify-between gap-3">
+    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
       <div className="flex min-w-0 items-start gap-2">
         {showBack ? (
           <button
@@ -305,7 +305,7 @@ export function PageHeader({
           {subtitle ? <p className="page-sub">{subtitle}</p> : null}
         </div>
       </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
+      {action ? <div className="min-w-0 max-w-full shrink-0">{action}</div> : null}
     </div>
   );
 }

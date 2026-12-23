@@ -5,6 +5,7 @@ import {
   AlertCircle,
   ArrowRight,
   Bed,
+  Bell,
   Building2,
   Calendar,
   CheckCircle2,
@@ -19,7 +20,8 @@ import type { ReactNode } from "react";
 import { useAuth } from "@/lib/auth";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { useTranslation } from "@/lib/i18n";
-import { briefingQuery } from "@/lib/queries";
+import { hasOutstandingActions } from "@/lib/outstanding";
+import { briefingQuery, conversationsQuery, tasksQuery } from "@/lib/queries";
 import { isInvestor } from "@/lib/roles";
 import {
   isFlatsharesWorkspace,
@@ -44,8 +46,15 @@ function HospitalityHome() {
   const { session } = useAuth();
   const { t } = useTranslation();
   const { data, isPending, error } = useQuery(briefingQuery(session?.organization.id, session?.token));
+  const conversations = useQuery(conversationsQuery(session?.organization.id, session?.token));
+  const tasks = useQuery(tasksQuery(session?.organization.id, session?.token));
   const investor = isInvestor(session?.membership.role);
   const initials = `${session?.user.firstName?.[0] ?? ""}${session?.user.lastName?.[0] ?? ""}`.toUpperCase();
+  const showAttentionDot = hasOutstandingActions({
+    briefing: data,
+    conversations: conversations.data?.data,
+    tasks: tasks.data?.data,
+  });
 
   return (
     <div>
@@ -61,10 +70,10 @@ function HospitalityHome() {
             <p className="truncate text-sm text-[var(--text-secondary)]">{session?.organization.name}</p>
           </div>
         </Link>
-        <Link href="/alerts" className="relative hidden h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] lg:flex">
-          <Sparkles size={18} className="text-[var(--text)]" />
-          {(data?.summary.decisionsWaiting ?? 0) > 0 ? (
-            <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[var(--accent)]" />
+        <Link href="/alerts" className="relative hidden h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] lg:flex" aria-label="Alerts">
+          <Bell size={18} className="text-[var(--text)]" />
+          {showAttentionDot ? (
+            <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[var(--danger)]" />
           ) : null}
         </Link>
       </div>

@@ -149,7 +149,7 @@ export function SkeletonDetail() {
 export function SkeletonCalendar() {
   return (
     <SkeletonBlock className="space-y-4">
-      <div className="flex gap-2 overflow-hidden">
+      <div className="flex flex-wrap gap-2">
         {Array.from({ length: 6 }).map((_, index) => (
           <Skeleton key={index} width={72} height={36} radius={999} />
         ))}
