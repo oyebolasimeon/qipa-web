@@ -16,11 +16,14 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { OcupaiMark, Wordmark } from "@/components/brand";
 import { SkeletonShell } from "@/components/skeleton";
 import { SpaceBackdrop } from "@/components/space-backdrop";
 import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
+import { hasOutstandingActions } from "@/lib/outstanding";
+import { briefingQuery, conversationsQuery, tasksQuery } from "@/lib/queries";
 import { isOperationalStaff } from "@/lib/roles";
 import {
   isFlatsharesWorkspace,
@@ -71,6 +74,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const staffRole = isOperationalStaff(session?.membership.role);
+  const briefing = useQuery(briefingQuery(session?.organization.id, session?.token));
+  const conversations = useQuery(conversationsQuery(session?.organization.id, session?.token));
+  const tasks = useQuery(tasksQuery(session?.organization.id, session?.token));
+  const showAttentionDot = hasOutstandingActions({
+    briefing: briefing.data,
+    conversations: conversations.data?.data,
+    tasks: tasks.data?.data,
+  });
   const items = staffRole
     ? [
         { href: "/staff", labelKey: "tabs.home" as const, icon: Sparkles },
@@ -128,18 +139,48 @@ export function AppShell({ children }: { children: ReactNode }) {
             );
           })}
           <div className="mt-8 px-3 text-[11px] font-medium uppercase tracking-[2.8px] text-[var(--text-muted)]">Workspace</div>
-          <Link href="/properties" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] text-[var(--text-muted)] hover:text-[var(--text)]">
-            <Home size={18} /> Properties
-          </Link>
-          <Link href="/tasks" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] text-[var(--text-muted)] hover:text-[var(--text)]">
-            <Hammer size={18} /> Tasks
-          </Link>
-          <Link href="/chat" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] text-[var(--text-muted)] hover:text-[var(--text)]">
-            <MessageCircle size={18} /> Ask Ocupai
-          </Link>
-          <Link href="/settings" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] text-[var(--text-muted)] hover:text-[var(--text)]">
-            <Settings size={18} /> Settings
-          </Link>
+          {[
+            {
+              href: "/properties",
+              label: "Properties",
+              icon: Home,
+              active:
+                pathname === "/properties" ||
+                pathname.startsWith("/properties/") ||
+                pathname.startsWith("/property/") ||
+                pathname.startsWith("/property-calendar/"),
+            },
+            {
+              href: "/tasks",
+              label: "Tasks",
+              icon: Hammer,
+              active: pathname === "/tasks" || pathname.startsWith("/tasks/") || pathname.startsWith("/task/"),
+            },
+            {
+              href: "/chat",
+              label: "Ask Ocupai",
+              icon: MessageCircle,
+              active: pathname === "/chat" || pathname.startsWith("/chat/"),
+            },
+            {
+              href: "/settings",
+              label: "Settings",
+              icon: Settings,
+              active: pathname === "/settings" || pathname.startsWith("/settings/"),
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium tracking-wide ${item.active ? "bg-[var(--primary-muted)] text-[var(--mist)]" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}
+              >
+                <Icon size={18} />
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
       </aside>
 
@@ -149,9 +190,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             <OcupaiMark size={32} />
             <Wordmark size={20} />
           </div>
-          <Link href="/alerts" className="relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)]" aria-label="Alerts">
-            <Bell size={18} />
-          </Link>
+          {pathname === "/home" ? (
+            <Link href="/alerts" className="relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)]" aria-label="Alerts">
+              <Bell size={18} />
+              {showAttentionDot ? <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[var(--danger)]" /> : null}
+            </Link>
+          ) : null}
         </header>
         <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-3 lg:px-8 lg:pb-12 lg:pt-8">{children}</main>
       </div>

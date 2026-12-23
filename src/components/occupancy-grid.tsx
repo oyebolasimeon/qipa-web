@@ -8,7 +8,9 @@ import { mediaUrl } from "@/lib/api";
 import { ocupaiPropertyName } from "@/lib/property-name";
 import type { CalendarView } from "@/lib/types";
 
-const DAY = 64;
+const DAY = 56;
+const LEFT = 120;
+const ROW = 84;
 const GUTTER = 5;
 
 type PropertyRow = CalendarView["properties"][number];
@@ -66,7 +68,7 @@ export function OccupancyGrid({
   return (
     <div className="occ">
       <div className="occ-scroll">
-        <div className="occ-grid" style={{ minWidth: 136 + width }}>
+        <div className="occ-grid" style={{ minWidth: LEFT + width }}>
           <div className="occ-corner" />
           <div className="occ-days" style={{ width }}>
             {days.map((day, index) => {
@@ -104,7 +106,7 @@ export function OccupancyGrid({
           </div>
           <div className="occ-lanes" style={{ width }}>
             {todayIndex >= 0 ? (
-              <div className="occ-now" style={{ left: todayIndex * DAY + DAY / 2, height: properties.length * 88 }} />
+              <div className="occ-now" style={{ left: todayIndex * DAY + DAY / 2, height: properties.length * ROW }} />
             ) : null}
             {properties.map((property) => (
               <Lane key={property.id} property={property} days={days} todayIndex={todayIndex} onDayPress={onDayPress} />

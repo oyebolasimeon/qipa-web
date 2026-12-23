@@ -55,7 +55,7 @@ export function MonthStripCalendar({
           <Link href={`/property-calendar/${property.id}`} className="w-[120px] shrink-0 occ-name">
             {ocupaiPropertyName(property)}
           </Link>
-          <div className="strip-nights">
+          <div className="strip-nights min-w-0 overflow-x-auto">
             {keys.map((key) => {
               const stay = property.reservations.find((reservation) => {
                 const start = dateKey(reservation.checkIn);
