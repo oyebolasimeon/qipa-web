@@ -133,8 +133,8 @@ function CalendarInner() {
       <PageHeader
         title={t("calendar.title")}
         action={
-          <div className="flex items-center gap-2">
-            <div className="view-switch">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="view-switch shrink-0">
               <button type="button" className={view === "grid" ? "on" : ""} onClick={() => setView("grid")} aria-label={t("calendar.viewGrid")}>
                 <CalendarDays size={16} />
               </button>
@@ -142,19 +142,19 @@ function CalendarInner() {
                 <List size={16} />
               </button>
             </div>
-            <button type="button" className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)]" onClick={() => setSearchOpen((value) => !value)}>
+            <button type="button" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border)]" onClick={() => setSearchOpen((value) => !value)}>
               <Search size={18} />
             </button>
             {canStopSellAll ? (
               <button
                 type="button"
-                className="btn min-h-11 px-4 py-2 text-sm"
+                className="btn btn-sm"
                 onClick={openBulkStopSell}
               >
                 {t("calendar.stopSellAll")}
               </button>
             ) : null}
-            <Link href="/reservation/new" className="btn btn-primary min-h-11 px-4 py-2 text-sm">
+            <Link href="/reservation/new" className="btn btn-primary btn-sm">
               {t("calendar.newBooking")}
             </Link>
           </div>

@@ -1194,9 +1194,9 @@ a.btn { color: inherit; }
 }
 
 .occ {
-  --occ-left: 136px;
-  --occ-day: 64px;
-  --occ-row: 88px;
+  --occ-left: 120px;
+  --occ-day: 56px;
+  --occ-row: 84px;
   --occ-head: 52px;
   position: relative;
   overflow: hidden;
@@ -1353,7 +1353,7 @@ a.btn { color: inherit; }
 }
 .strip-dot { width: 7px; height: 7px; border-radius: 99px; background: var(--success); }
 .strip-row { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
-.strip-nights { display: flex; flex: 1; gap: 3px; }
+.strip-nights { display: flex; flex: 1; gap: 3px; min-width: 0; }
 .strip-night { flex: 1; height: 28px; border-radius: 4px; background: var(--strip-night); min-width: 6px; }
 
 .view-switch {
@@ -1383,8 +1383,16 @@ a.btn { color: inherit; }
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  flex: 0 0 auto;
 }
 .month-chip.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+@media (max-width: 640px) {
+  .occ { --occ-head: 48px; }
+  .occ-scroll { max-height: calc(100dvh - 280px); }
+  .strip-row { gap: 10px; }
+  .strip-night { min-width: 7px; }
+}
 
 .logo-badge {
   background: #fff;
