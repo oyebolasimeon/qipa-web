@@ -25,7 +25,17 @@ export type PriceLabsListing = {
   link: PriceLabsLink | null;
 };
 
-export type PriceLabsStatus =
+export type PriceLabsChannelProperty = {
+  id: string;
+  name: string;
+  priceLabsSends: boolean;
+};
+
+export type PriceLabsStatus = {
+  /** Channex key limited to this organisation, for pasting into PriceLabs. */
+  channexKey: string | null;
+  channelProperties: PriceLabsChannelProperty[];
+} & (
   | { connected: false }
   | {
       connected: true;
@@ -34,7 +44,8 @@ export type PriceLabsStatus =
       lastError: string | null;
       listings: PriceLabsListing[];
       properties: Array<{ id: string; name: string }>;
-    };
+    }
+);
 
 export type PriceLabsSyncResult = {
   propertyId: string;

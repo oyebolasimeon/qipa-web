@@ -107,10 +107,25 @@ export default function PriceLabsPage() {
     onError: fail(t("priceLabs.syncFailed")),
   });
 
+  const channelPricing = useMutation({
+    mutationFn: (input: { propertyId?: string; priceLabsSends: boolean }) =>
+      apiRequest<PriceLabsStatus>(
+        input.propertyId
+          ? `/api/pricelabs/properties/${input.propertyId}/channel-pricing`
+          : "/api/pricelabs/channel-pricing",
+        { method: "PUT", token, body: { priceLabsSends: input.priceLabsSends } },
+      ),
+    onSuccess: (data) => {
+      applyStatus(data);
+      setError("");
+    },
+    onError: fail(t("priceLabs.handoffFailed")),
+  });
+
   const disconnect = useMutation({
-    mutationFn: () => apiRequest("/api/pricelabs/connection", { method: "DELETE", token }),
-    onSuccess: () => {
-      queryClient.setQueryData(STATUS_KEY, { connected: false });
+    mutationFn: () => apiRequest<PriceLabsStatus>("/api/pricelabs/connection", { method: "DELETE", token }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(STATUS_KEY, data);
       queryClient.setQueryData(PROPOSALS_KEY, []);
       setNotice("");
       setError("");
@@ -140,6 +155,73 @@ export default function PriceLabsPage() {
       <PageHeader title={t("priceLabs.title")} subtitle={t("priceLabs.subtitle")} />
       <ErrorBanner message={error || (status.isError ? errorText(status.error) : "")} />
       <Notice message={notice} />
+
+      {data ? (
+        <Glass className="mb-4">
+          <h2 className="text-base font-semibold">{t("priceLabs.handoffTitle")}</h2>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">{t("priceLabs.handoffHint")}</p>
+          {data.channexKey ? (
+            <div className="mt-3">
+              <div className="text-xs text-[var(--text-muted)]">{t("priceLabs.savedKeyLabel")}</div>
+              <p className="mt-1 break-all rounded-xl bg-[var(--surface)] px-3 py-2 font-mono text-sm">{data.channexKey}</p>
+              <div className="mt-2">
+                <Button
+                  className="w-full"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(data.channexKey ?? "");
+                    setNotice(t("priceLabs.savedKeyCopied"));
+                  }}
+                >
+                  {t("priceLabs.savedKeyCopy")}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <p className="mt-2 text-sm text-[var(--text-muted)]">{t("priceLabs.savedKeyMissing")}</p>
+          )}
+          {(data.channelProperties ?? []).length === 0 ? (
+            <p className="mt-2 text-sm text-[var(--text-muted)]">{t("priceLabs.handoffEmpty")}</p>
+          ) : (
+            <>
+              <ul className="mt-3 divide-y divide-[var(--border)]">
+                {(data.channelProperties ?? []).map((property) => (
+                  <li key={property.id} className="flex items-center justify-between gap-3 py-2">
+                    <div>
+                      <div className="text-sm font-medium">{property.name}</div>
+                      <div className="text-xs text-[var(--text-muted)]">
+                        {property.priceLabsSends ? t("priceLabs.handoffOn") : t("priceLabs.handoffOff")}
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={property.priceLabsSends}
+                      disabled={channelPricing.isPending}
+                      onChange={(event) =>
+                        channelPricing.mutate({ propertyId: property.id, priceLabsSends: event.target.checked })
+                      }
+                    />
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-3">
+                <Button
+                  className="w-full"
+                  loading={channelPricing.isPending}
+                  onClick={() =>
+                    channelPricing.mutate({
+                      priceLabsSends: !(data.channelProperties ?? []).every((property) => property.priceLabsSends),
+                    })
+                  }
+                >
+                  {(data.channelProperties ?? []).every((property) => property.priceLabsSends)
+                    ? t("priceLabs.handoffAllOff")
+                    : t("priceLabs.handoffAllOn")}
+                </Button>
+              </div>
+            </>
+          )}
+        </Glass>
+      ) : null}
 
       {data && !data.connected ? (
         <Glass className="mb-4">
