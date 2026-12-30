@@ -51,6 +51,7 @@ function CalendarInner() {
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
   const [chipYear, setChipYear] = useState(now.getFullYear());
+  const [jumpNonce, setJumpNonce] = useState(0);
   const [view, setView] = useState<"grid" | "strip">("grid");
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -178,6 +179,7 @@ function CalendarInner() {
               setChipYear(next);
               setYear(next);
               setMonth(0);
+              setJumpNonce((value) => value + 1);
             }}
           >
             {chipYear} ▾
@@ -193,6 +195,7 @@ function CalendarInner() {
                   setChipYear(chip.year);
                   setMonth(chip.month);
                   if (chip.year !== year) setYear(chip.year);
+                  setJumpNonce((value) => value + 1);
                 }}
               >
                 {chip.label}
@@ -211,6 +214,13 @@ function CalendarInner() {
       ) : (
         <OccupancyGrid
           properties={properties}
+          focusYear={chipYear}
+          focusMonth={month}
+          jumpNonce={jumpNonce}
+          onVisibleMonthChange={(nextYear, nextMonth) => {
+            setChipYear(nextYear);
+            setMonth(nextMonth);
+          }}
           onDayPress={(propertyId, date, nightlyRate, stopSell) => {
             const property = properties.find((item) => item.id === propertyId);
             const day = property?.days.find((item) => item.date.slice(0, 10) === date);

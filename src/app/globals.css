@@ -1142,12 +1142,42 @@ a.btn { color: inherit; }
   overflow-y: auto;
   padding-bottom: 4px;
 }
+.conversation-page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 168px);
+  max-width: 48rem;
+  margin-inline: auto;
+  min-height: 0;
+}
+.conversation-head {
+  flex-shrink: 0;
+  background: var(--background);
+}
+.conversation-head > div {
+  margin-bottom: 12px;
+}
 .chat-thread {
   display: flex;
   flex-direction: column;
   gap: 10px;
   min-height: 45vh;
   padding-bottom: 12px;
+}
+.conversation-page .chat-thread {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.conversation-page .composer {
+  position: relative;
+  bottom: auto;
+  flex-shrink: 0;
+}
+@media (min-width: 1024px) {
+  .conversation-page {
+    height: calc(100dvh - 80px);
+  }
 }
 .chip {
   display: inline-flex;

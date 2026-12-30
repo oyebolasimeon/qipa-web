@@ -328,7 +328,8 @@ export default function ConversationPage() {
   }, [data?.messages?.length]);
 
   return (
-    <div className="mx-auto flex min-h-[70vh] max-w-3xl flex-col">
+    <div className="conversation-page">
+      <div className="conversation-head">
       <PageHeader
         title={data?.guest?.fullName ?? "Conversation"}
         subtitle={[ocupaiPropertyName(data?.property), data?.channel ? channelLabel(data.channel) : ""].filter(Boolean).join(" · ")}
@@ -351,6 +352,7 @@ export default function ConversationPage() {
           </Button>
         }
       />
+      </div>
       <div className="chat-thread flex-1">
         {isPending && !data ? <SkeletonChat /> : null}
         {(data?.messages ?? []).map((message, index) => {

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Home } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { bookingSourceColor } from "@/lib/booking-source";
 import { useTranslation } from "@/lib/i18n";
 import { mediaUrl } from "@/lib/api";
@@ -64,18 +65,81 @@ function nightStopped(cell?: { status?: string; stopSell?: boolean }) {
 export function OccupancyGrid({
   properties,
   onDayPress,
+  focusYear,
+  focusMonth,
+  jumpNonce = 0,
+  onVisibleMonthChange,
 }: {
   properties: PropertyRow[];
   onDayPress?: (propertyId: string, date: string, nightlyRate: number, stopSell: boolean) => void;
+  focusYear?: number;
+  focusMonth?: number;
+  jumpNonce?: number;
+  onVisibleMonthChange?: (year: number, month: number) => void;
 }) {
   const days = properties[0]?.days.map((day) => dateKey(day.date)) ?? [];
   const today = todayKey();
   const todayIndex = days.indexOf(today);
   const width = Math.max(days.length * DAY, DAY);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const skipMonthReport = useRef(false);
+  const visibleMonth = useRef("");
+  const dayStamp = `${days[0] ?? ""}:${days[days.length - 1] ?? ""}:${days.length}`;
+
+  const scrollToIndex = (index: number) => {
+    const node = scrollRef.current;
+    if (!node || index < 0) return;
+    skipMonthReport.current = true;
+    node.scrollLeft = Math.max(0, index * DAY);
+    window.requestAnimationFrame(() => {
+      skipMonthReport.current = false;
+    });
+  };
+
+  const scrollToMonth = (year: number, month: number) => {
+    const prefix = `${year}-${String(month + 1).padStart(2, "0")}`;
+    const index = days.findIndex((day) => day.startsWith(prefix));
+    if (index < 0) return;
+    visibleMonth.current = `${year}-${month}`;
+    scrollToIndex(index);
+  };
+
+  useEffect(() => {
+    if (!days.length) return;
+    if (todayIndex >= 0) {
+      visibleMonth.current = `${today.slice(0, 4)}-${Number(today.slice(5, 7)) - 1}`;
+      scrollToIndex(Math.max(0, todayIndex - 2));
+      return;
+    }
+    if (focusYear != null && focusMonth != null) scrollToMonth(focusYear, focusMonth);
+    // Jump when the loaded day range changes. Month chips use jumpNonce.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dayStamp]);
+
+  useEffect(() => {
+    if (!jumpNonce || focusYear == null || focusMonth == null || !days.length) return;
+    scrollToMonth(focusYear, focusMonth);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpNonce]);
+
+  const reportVisibleMonth = () => {
+    if (skipMonthReport.current || !onVisibleMonthChange || !days.length) return;
+    const node = scrollRef.current;
+    if (!node) return;
+    const index = Math.min(days.length - 1, Math.max(0, Math.round(node.scrollLeft / DAY)));
+    const key = days[index];
+    if (!key) return;
+    const nextYear = Number(key.slice(0, 4));
+    const nextMonth = Number(key.slice(5, 7)) - 1;
+    const stamp = `${nextYear}-${nextMonth}`;
+    if (stamp === visibleMonth.current) return;
+    visibleMonth.current = stamp;
+    onVisibleMonthChange(nextYear, nextMonth);
+  };
 
   return (
     <div className="occ">
-      <div className="occ-scroll">
+      <div className="occ-scroll" ref={scrollRef} onScroll={reportVisibleMonth}>
         <div className="occ-grid" style={{ minWidth: LEFT + width }}>
           <div className="occ-corner" />
           <div className="occ-days" style={{ width }}>
