@@ -82,6 +82,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     conversations: conversations.data?.data,
     tasks: tasks.data?.data,
   });
+  const unreadChats = (conversations.data?.data ?? []).filter(
+    (row) => Boolean(row.hasUnread) || (row.unreadCount ?? 0) > 0,
+  ).length;
+  const inboxUnreadBadge = unreadChats > 0 ? (unreadChats > 99 ? "99+" : String(unreadChats)) : null;
   const items = staffRole
     ? [
         { href: "/staff", labelKey: "tabs.home" as const, icon: Sparkles },
@@ -135,6 +139,11 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 <Icon size={18} />
                 {t(item.labelKey)}
+                {item.href === "/inbox" && inboxUnreadBadge ? (
+                  <span className="nav-unread" aria-label={`${inboxUnreadBadge} unread conversations`}>
+                    {inboxUnreadBadge}
+                  </span>
+                ) : null}
               </Link>
             );
           })}
@@ -210,7 +219,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               href={item.href}
               className={`flex flex-col items-center gap-1 py-1 text-[11px] font-medium tracking-[0.4px] ${active ? "text-[var(--mist)]" : "text-[var(--text-muted)]"}`}
             >
-              <Icon size={20} />
+              <span className="relative">
+                <Icon size={20} />
+                {item.href === "/inbox" && inboxUnreadBadge ? (
+                  <span className="tab-unread" aria-label={`${inboxUnreadBadge} unread conversations`}>
+                    {inboxUnreadBadge}
+                  </span>
+                ) : null}
+              </span>
               {t(item.labelKey)}
             </Link>
           );
