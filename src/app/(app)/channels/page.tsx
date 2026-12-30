@@ -199,7 +199,7 @@ export default function ChannelsPage() {
       <div className="mb-3 font-[family-name:var(--font-outfit)] text-[15px] font-bold">{t("channels.supported")}</div>
       {channels.isPending ? <SkeletonCards count={3} /> : null}
       {!channels.isPending ? (
-        <div className="grid gap-0 md:grid-cols-3 md:gap-3">
+        <div className="grid gap-0 md:grid-cols-2 md:gap-3 xl:grid-cols-3">
           {OTA_PLATFORMS.map((platform) => (
             <PlatformCard
               key={platform}

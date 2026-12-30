@@ -8,14 +8,17 @@ import { Button, ErrorBanner, Field, PageHeader } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import {
   connectBookingCom,
+  connectHotelPlatform,
   connectVrbo,
   disconnectBookingComProperty,
+  disconnectHotelPlatformProperty,
   ensurePlatformSyncChannel,
   getBookingComProperties,
+  getHotelPlatformProperties,
   startAirbnbConnect,
 } from "@/lib/channel-sync";
 import { useTranslation } from "@/lib/i18n";
-import { OTA_PLATFORM_META, type OtaPlatform } from "@/lib/ota-platforms";
+import { isHotelIdPlatform, OTA_PLATFORM_META, type OtaPlatform } from "@/lib/ota-platforms";
 
 const NEW_PROPERTY = "__new_property__";
 
@@ -51,13 +54,22 @@ function MappingInner() {
   // The property this hotel belongs to: an existing property id, NEW_PROPERTY, or null until chosen.
   const [targetProperty, setTargetProperty] = useState<string | null>(null);
 
+  const hotelPlatform = platform === "EXPEDIA" || platform === "TRIP_COM" ? platform : null;
   const bookingQuery = useQuery({
     queryKey: ["booking-com-properties", orgId],
     queryFn: () => getBookingComProperties(session!.token),
     enabled: !!session?.token && !!orgId && platform === "BOOKING_COM",
   });
-  const bookingConnected = bookingQuery.data?.connected ?? [];
-  const bookingAvailable = bookingQuery.data?.available ?? [];
+  const hotelQuery = useQuery({
+    queryKey: ["hotel-platform-properties", hotelPlatform, orgId],
+    queryFn: () => getHotelPlatformProperties(session!.token, hotelPlatform!),
+    enabled: !!session?.token && !!orgId && !!hotelPlatform,
+  });
+  const bookingConnected = (hotelPlatform ? hotelQuery.data?.connected : bookingQuery.data?.connected) ?? [];
+  const bookingAvailable = (hotelPlatform ? hotelQuery.data?.available : bookingQuery.data?.available) ?? [];
+  const hotelListKey = hotelPlatform
+    ? (["hotel-platform-properties", hotelPlatform, orgId] as const)
+    : (["booking-com-properties", orgId] as const);
 
   // Airbnb keeps its hosted authorisation; Booking.com and Vrbo connect from the form below.
   useEffect(() => {
@@ -81,11 +93,11 @@ function MappingInner() {
     if (!session?.token || submitting) return;
     setError("");
     setNotice("");
-    if (platform === "BOOKING_COM" && !hotelId.trim()) {
+    if (isHotelIdPlatform(platform) && !hotelId.trim()) {
       setError(t("platformMapping.missingFields"));
       return;
     }
-    if (platform === "BOOKING_COM" && bookingAvailable.length > 0 && targetProperty === null) {
+    if (isHotelIdPlatform(platform) && bookingAvailable.length > 0 && targetProperty === null) {
       setError(t("platformMapping.missingFields"));
       return;
     }
@@ -96,18 +108,26 @@ function MappingInner() {
     setSubmitting(true);
     try {
       await ensurePlatformSyncChannel(session.token);
-      if (platform === "BOOKING_COM") {
+      if (isHotelIdPlatform(platform)) {
         const linkTo = targetProperty && targetProperty !== NEW_PROPERTY ? targetProperty : undefined;
-        const result = await connectBookingCom(session.token, {
+        const payload = {
           name: linkTo ? undefined : propertyName.trim() || undefined,
           hotelId: hotelId.trim(),
           propertyId: linkTo,
-        });
+        };
+        const result =
+          platform === "BOOKING_COM"
+            ? await connectBookingCom(session.token, payload)
+            : await connectHotelPlatform(session.token, platform, payload);
         setHotelId("");
         setPropertyName("");
         setTargetProperty(null);
-        setNotice(result.linkedToExisting ? t("platformMapping.linkedBody") : t("platformMapping.connectedBookingBody"));
-        await queryClient.invalidateQueries({ queryKey: ["booking-com-properties", orgId] });
+        setNotice(
+          result.linkedToExisting
+            ? t("platformMapping.linkedHotelBody", { platform: meta.label })
+            : t("platformMapping.connectedHotelBody", { platform: meta.label }),
+        );
+        await queryClient.invalidateQueries({ queryKey: hotelListKey });
         await queryClient.invalidateQueries({ queryKey: ["properties"] });
       } else {
         const result = await connectVrbo(session.token, { username: username.trim(), password });
@@ -124,13 +144,14 @@ function MappingInner() {
 
   async function removeProperty(id: string, name: string) {
     if (!session?.token) return;
-    if (!window.confirm(`${t("platformMapping.removeTitle", { name })}\n\n${t("platformMapping.removeBody")}`)) return;
+    if (!window.confirm(`${t("platformMapping.removeTitle", { name })}\n\n${t("platformMapping.removeHotelBody", { platform: meta.label })}`)) return;
     setRemoving(id);
     setError("");
     try {
-      await disconnectBookingComProperty(session.token, id);
-      setNotice(t("platformMapping.removed", { name }));
-      await queryClient.invalidateQueries({ queryKey: ["booking-com-properties", orgId] });
+      if (hotelPlatform) await disconnectHotelPlatformProperty(session.token, hotelPlatform, id);
+      else await disconnectBookingComProperty(session.token, id);
+      setNotice(t("platformMapping.removedHotel", { name, platform: meta.label }));
+      await queryClient.invalidateQueries({ queryKey: hotelListKey });
       await queryClient.invalidateQueries({ queryKey: ["properties"] });
     } catch (err) {
       setError(err instanceof Error ? err.message : t("platformMapping.openFailed"));
@@ -144,7 +165,11 @@ function MappingInner() {
       ? t("platformMapping.airbnbSubtitle")
       : platform === "BOOKING_COM"
         ? t("platformMapping.bookingSubtitle")
-        : t("platformMapping.vrboSubtitle");
+        : platform === "EXPEDIA"
+          ? t("platformMapping.expediaSubtitle")
+          : platform === "TRIP_COM"
+            ? t("platformMapping.tripComSubtitle")
+            : t("platformMapping.vrboSubtitle");
 
   function renderBookingCom() {
     const hasConnected = bookingConnected.length > 0;
@@ -186,13 +211,23 @@ function MappingInner() {
             {hasConnected ? t("platformMapping.addAnother") : t("platformMapping.connectHeading")}
           </p>
           <ol className="list-decimal space-y-1 pl-5 text-sm text-[var(--text-muted)]">
-            <li>{t("platformMapping.bookingStep1")}</li>
+            <li>
+              {platform === "EXPEDIA"
+                ? t("platformMapping.expediaStep1")
+                : platform === "TRIP_COM"
+                  ? t("platformMapping.tripComStep1")
+                  : t("platformMapping.bookingStep1")}
+            </li>
             <li>{t("platformMapping.bookingStep2")}</li>
           </ol>
           {bookingAvailable.length > 0 ? (
             <div className="space-y-2">
               <p className="font-semibold">{t("platformMapping.choosePropertyLabel")}</p>
-              <p className="text-sm text-[var(--text-muted)]">{t("platformMapping.choosePropertyHint")}</p>
+              <p className="text-sm text-[var(--text-muted)]">
+                {platform === "BOOKING_COM"
+                  ? t("platformMapping.choosePropertyHint")
+                  : t("platformMapping.chooseHotelPropertyHint", { platform: meta.label })}
+              </p>
               <div className="flex flex-wrap gap-2">
                 {bookingAvailable.map((property) => (
                   <button
@@ -225,7 +260,11 @@ function MappingInner() {
 
           {bookingAvailable.length === 0 || targetProperty === NEW_PROPERTY ? (
             <>
-              <p className="text-sm text-[var(--text-muted)]">{t("platformMapping.newPropertyHint")}</p>
+              <p className="text-sm text-[var(--text-muted)]">
+                {platform === "BOOKING_COM"
+                  ? t("platformMapping.newPropertyHint")
+                  : t("platformMapping.newHotelPropertyHint", { platform: meta.label })}
+              </p>
               <Field
                 label={t("platformMapping.propertyNameLabel")}
                 value={propertyName}
@@ -235,7 +274,13 @@ function MappingInner() {
             </>
           ) : null}
           <Field
-            label={t("platformMapping.hotelId")}
+            label={
+              platform === "EXPEDIA"
+                ? t("platformMapping.expediaHotelId")
+                : platform === "TRIP_COM"
+                  ? t("platformMapping.tripComHotelId")
+                  : t("platformMapping.hotelId")
+            }
             value={hotelId}
             onChange={setHotelId}
             placeholder={t("platformMapping.hotelIdPlaceholder")}
@@ -258,11 +303,11 @@ function MappingInner() {
   return (
     <div className="max-w-xl">
       <PageHeader title={t("platformMapping.title", { platform: meta.label })} subtitle={subtitle} />
-      {platform !== "BOOKING_COM" ? <ErrorBanner message={error} /> : null}
+      {!isHotelIdPlatform(platform) ? <ErrorBanner message={error} /> : null}
 
       {platform === "AIRBNB" ? (
         <p className="text-[var(--text-muted)]">{error ? "" : t("platformMapping.connecting")}</p>
-      ) : platform === "BOOKING_COM" ? (
+      ) : isHotelIdPlatform(platform) ? (
         renderBookingCom()
       ) : doneMessage ? (
         <div className="space-y-4">

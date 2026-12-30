@@ -1,4 +1,4 @@
-export type CalendarPlatform = 'AIRBNB' | 'BOOKING_COM' | 'VRBO' | 'OTHER';
+export type CalendarPlatform = 'AIRBNB' | 'BOOKING_COM' | 'VRBO' | 'EXPEDIA' | 'TRIP_COM' | 'OTHER';
 
 export type CalendarDifference = {
   date: string;
@@ -45,6 +45,8 @@ export const PLATFORM_KEY = {
   AIRBNB: 'calendarSync.platformAirbnb',
   BOOKING_COM: 'calendarSync.platformBooking',
   VRBO: 'calendarSync.platformVrbo',
+  EXPEDIA: 'calendarSync.platformExpedia',
+  TRIP_COM: 'calendarSync.platformTripCom',
   OTHER: 'calendarSync.platformOther',
 } as const;
 

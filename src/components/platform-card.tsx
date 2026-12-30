@@ -12,6 +12,12 @@ function PlatformLogo({ platform }: { platform: OtaPlatform }) {
   if (platform === "BOOKING_COM") {
     return <span className="font-bold" style={{ color: "#003580" }}>Booking.com</span>;
   }
+  if (platform === "EXPEDIA") {
+    return <span className="font-bold" style={{ color: "#1B1B1B" }}>Expedia</span>;
+  }
+  if (platform === "TRIP_COM") {
+    return <span className="font-bold" style={{ color: "#287DFA" }}>Trip.com</span>;
+  }
   return <span className="font-bold" style={{ color: "#1A56DB" }}>Vrbo</span>;
 }
 

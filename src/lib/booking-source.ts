@@ -3,6 +3,8 @@ export const BOOKING_SOURCE_COLOR = {
   AIRBNB: "#FF5960",
   BOOKING_COM: "#003680",
   VRBO: "#70B6DE",
+  EXPEDIA: "#FFC72C",
+  TRIP_COM: "#287DFA",
   OTHER: "#70B6DE",
 } as const;
 
@@ -14,5 +16,11 @@ export function bookingSourceColor(source?: string | null) {
   if (source === "AIRBNB") return BOOKING_SOURCE_COLOR.AIRBNB;
   if (source === "BOOKING_COM") return BOOKING_SOURCE_COLOR.BOOKING_COM;
   if (source === "VRBO") return BOOKING_SOURCE_COLOR.VRBO;
+  if (source === "EXPEDIA") return BOOKING_SOURCE_COLOR.EXPEDIA;
+  if (source === "TRIP_COM") return BOOKING_SOURCE_COLOR.TRIP_COM;
   return BOOKING_SOURCE_COLOR.OTHER;
+}
+
+export function bookingSourceTextColor(source?: string | null) {
+  return source === "EXPEDIA" ? "#1B1B1B" : "white";
 }

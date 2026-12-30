@@ -10,6 +10,7 @@ import { useAuth } from "@/lib/auth";
 import { formatApprovalCountdown } from "@/lib/booking-approval";
 import { bookingSourceColor } from "@/lib/booking-source";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { channelLabel } from "@/lib/i18n";
 import { ocupaiPropertyName } from "@/lib/property-name";
 import { canOperate } from "@/lib/roles";
 import type { Reservation } from "@/lib/types";
@@ -124,7 +125,7 @@ export default function ReservationDetailPage() {
         </div>
         <div className="meta-line">
           <span>Source</span>
-          <span style={{ color }}>{data?.source?.replace(/_/g, " ")}</span>
+          <span style={{ color }}>{data?.source ? channelLabel(data.source) : "—"}</span>
         </div>
         <div className="meta-line">
           <span>Confirmation</span>

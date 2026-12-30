@@ -116,3 +116,33 @@ export async function disconnectBookingComProperty(token: string, propertyId: st
     { method: "POST", token },
   );
 }
+
+function hotelPlatformPath(platform: "EXPEDIA" | "TRIP_COM") {
+  return platform === "EXPEDIA" ? "expedia" : "trip-com";
+}
+
+export async function connectHotelPlatform(
+  token: string,
+  platform: "EXPEDIA" | "TRIP_COM",
+  input: { name?: string; hotelId: string; propertyId?: string },
+) {
+  return apiRequest<{ connected: boolean; channelId: string; hotelId: string; propertyId: string; linkedToExisting?: boolean }>(
+    `/api/connect/${hotelPlatformPath(platform)}/connect`,
+    { method: "POST", token, body: input },
+  );
+}
+
+export async function getHotelPlatformProperties(token: string, platform: "EXPEDIA" | "TRIP_COM") {
+  return apiRequest<BookingComPropertyList>(`/api/connect/${hotelPlatformPath(platform)}/properties`, { token });
+}
+
+export async function disconnectHotelPlatformProperty(
+  token: string,
+  platform: "EXPEDIA" | "TRIP_COM",
+  propertyId: string,
+) {
+  return apiRequest<{ propertyId: string; connected: boolean }>(
+    `/api/connect/${hotelPlatformPath(platform)}/properties/${propertyId}/disconnect`,
+    { method: "POST", token },
+  );
+}

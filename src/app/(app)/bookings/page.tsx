@@ -9,7 +9,7 @@ import { formatApprovalCountdown } from "@/lib/booking-approval";
 import { bookingSourceColor } from "@/lib/booking-source";
 import { useAuth } from "@/lib/auth";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { useTranslation } from "@/lib/i18n";
+import { channelLabel, useTranslation } from "@/lib/i18n";
 import { ocupaiPropertyName } from "@/lib/property-name";
 import { reservationsQuery } from "@/lib/queries";
 import {
@@ -138,7 +138,7 @@ function BookingsInner() {
                           <div className="text-[13px] text-[var(--text-secondary)]">{ocupaiPropertyName(row.property)}</div>
                           <div className="mt-1 text-xs text-[var(--text-muted)]">
                             {formatDate(row.checkIn)} – {formatDate(row.checkOut)} · {row.nights} nights
-                            {row.source ? ` · ${row.source.replace(/_/g, " ")}` : ""}
+                            {row.source ? ` · ${channelLabel(row.source)}` : ""}
                           </div>
                           {row.status === "PENDING" || row.status === "INQUIRY" || row.status === "EXPIRED" ? (
                             <div className="mt-1 text-xs font-semibold text-[var(--warning,#F5A524)]">

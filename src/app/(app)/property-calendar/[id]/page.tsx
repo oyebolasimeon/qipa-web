@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Glass, PageHeader } from "@/components/ui";
-import { bookingSourceColor } from "@/lib/booking-source";
+import { bookingSourceColor, bookingSourceTextColor } from "@/lib/booking-source";
 import { useAuth } from "@/lib/auth";
 import { formatCurrency } from "@/lib/format";
 import { ocupaiPropertyName } from "@/lib/property-name";
@@ -64,7 +64,7 @@ export default function PropertyCalendarPage() {
               key={day}
               href={stay ? `/reservation/${stay.id}` : `/reservation/new?propertyId=${id}&checkIn=${day}`}
               className="rounded-xl border border-[var(--border)] p-2 text-xs"
-              style={stay ? { background: bookingSourceColor(stay.source), color: "white" } : undefined}
+              style={stay ? { background: bookingSourceColor(stay.source), color: bookingSourceTextColor(stay.source) } : undefined}
             >
               <div>{new Date(`${day}T12:00:00`).getDate()}</div>
               <div className="mt-1 truncate">
