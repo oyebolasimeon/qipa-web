@@ -744,6 +744,7 @@ a.btn { color: inherit; }
   opacity: 0.85;
 }
 [data-theme="light"] .occ {
+  --occ-line: rgba(15, 23, 42, 0.1);
   background: #fff;
   box-shadow: var(--shadow-card);
 }
@@ -1228,6 +1229,7 @@ a.btn { color: inherit; }
   --occ-day: 56px;
   --occ-row: 84px;
   --occ-head: 52px;
+  --occ-line: rgba(165, 201, 255, 0.16);
   position: relative;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -1265,6 +1267,8 @@ a.btn { color: inherit; }
   font-size: 11px;
   color: var(--text-muted);
   font-family: var(--font-outfit), Outfit, sans-serif;
+  border-right: 1px solid var(--occ-line);
+  box-sizing: border-box;
 }
 .occ-dayhead.today { color: var(--mist); font-weight: 700; }
 .occ-labels {
@@ -1315,6 +1319,8 @@ a.btn { color: inherit; }
   justify-content: center;
   padding-bottom: 8px;
   pointer-events: none;
+  border-right: 1px solid var(--occ-line);
+  box-sizing: border-box;
 }
 .occ-rate { font-size: 11px; color: var(--text-secondary); }
 .occ-todaycol { position: absolute; inset: 0; background: rgba(79,124,255,0.08); }
