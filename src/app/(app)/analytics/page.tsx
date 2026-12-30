@@ -4,9 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, CreditCard, LineChart, Receipt, Tags } from "lucide-react";
 import Link from "next/link";
 import { SkeletonKpis } from "@/components/skeleton";
-import { Glass, Kpi, PageHeader } from "@/components/ui";
+import { ErrorBanner, Glass, Kpi, PageHeader } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { formatCurrency, occupancyPct } from "@/lib/format";
+import { formatCurrency } from "@/lib/format";
 import { briefingQuery } from "@/lib/queries";
 
 const LINKS = [
@@ -18,19 +18,21 @@ const LINKS = [
 
 export default function AnalyticsPage() {
   const { session } = useAuth();
-  const { data, isPending } = useQuery(briefingQuery(session?.organization.id, session?.token));
+  const { data, isPending, isError, error } = useQuery(briefingQuery(session?.organization.id, session?.token));
+  const kpis = data?.kpis;
 
   return (
     <div>
       <PageHeader title="Revenue & analytics" subtitle="Portfolio performance and money tools" />
+      {isError ? <ErrorBanner message={error instanceof Error ? error.message : "Could not load revenue figures."} /> : null}
       {isPending && !data ? (
         <SkeletonKpis count={4} />
       ) : (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Kpi label="Revenue" value={formatCurrency(data?.kpis.revenueThisMonth ?? 0)} />
-          <Kpi label="Occupancy" value={occupancyPct(data?.kpis.occupancy ?? 0)} />
-          <Kpi label="ADR" value={formatCurrency(data?.kpis.adr ?? 0)} />
-          <Kpi label="RevPAR" value={formatCurrency(data?.kpis.revpar ?? 0)} />
+          <Kpi label="Revenue" value={formatCurrency(kpis?.revenueThisMonth ?? 0)} />
+          <Kpi label="Occupancy" value={`${Math.round(kpis?.occupancy ?? 0)}%`} />
+          <Kpi label="ADR" value={formatCurrency(kpis?.adr ?? 0)} />
+          <Kpi label="RevPAR" value={formatCurrency(kpis?.revpar ?? 0)} />
         </div>
       )}
       <Glass className="mt-5" padding={0}>
