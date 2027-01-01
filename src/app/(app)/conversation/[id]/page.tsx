@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { SkeletonChat } from "@/components/skeleton";
 import { Button, PageHeader } from "@/components/ui";
-import { apiRequest } from "@/lib/api";
+import { API_URL, apiRequest, uploadForm } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatWhen } from "@/lib/format";
 import { channelLabel } from "@/lib/i18n";
@@ -83,6 +83,58 @@ function messageCopyText(content?: string | null, translation?: string | null) {
   return body || translation?.trim() || "";
 }
 
+function cloudinaryPreviewUrl(url: string) {
+  if (!/cloudinary\.com/i.test(url) || !url.includes("/image/upload/")) return url;
+  if (url.includes("/image/upload/f_jpg")) return url;
+  return url.replace("/image/upload/", "/image/upload/f_jpg,q_auto:good/");
+}
+
+function ChatPhoto({
+  url,
+  conversationId,
+  token,
+  onOpen,
+}: {
+  url: string;
+  conversationId: string;
+  token?: string;
+  onOpen: (src: string) => void;
+}) {
+  const [src, setSrc] = useState<string | null>(null);
+
+  useEffect(() => {
+    let objectUrl: string | null = null;
+    let cancelled = false;
+    async function load() {
+      if (/channex\.io/i.test(url)) {
+        const response = await fetch(
+          `${API_URL}/api/conversations/${conversationId}/media?url=${encodeURIComponent(url)}`,
+          { headers: token ? { Authorization: `Bearer ${token}` } : undefined },
+        );
+        if (!response.ok) return;
+        const blob = await response.blob();
+        objectUrl = URL.createObjectURL(blob);
+        if (!cancelled) setSrc(objectUrl);
+        return;
+      }
+      const preview = cloudinaryPreviewUrl(url);
+      if (!cancelled) setSrc(preview.startsWith("/") ? `${API_URL}${preview}` : preview);
+    }
+    void load();
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [url, conversationId, token]);
+
+  if (!src) return <div className="chat-photo chat-photo-loading" />;
+  return (
+    <button type="button" className="chat-photo-button" onClick={() => onOpen(src)} aria-label="View photo">
+      <img src={src} alt="" className="chat-photo" />
+    </button>
+  );
+}
+
 function CopyMessage({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   return (
@@ -106,6 +158,10 @@ export default function ConversationPage() {
   const { session } = useAuth();
   const queryClient = useQueryClient();
   const [reply, setReply] = useState("");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [viewerSrc, setViewerSrc] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
   const [draftEditText, setDraftEditText] = useState("");
@@ -146,20 +202,33 @@ export default function ConversationPage() {
   }, [pendingDraftId]);
 
   const send = useMutation({
-    mutationFn: (input: { content: string; tempId: string }) =>
-      apiRequest<Conversation>(`/api/conversations/${id}/messages`, {
+    mutationFn: async (input: { content: string; photo: File | null; tempId: string }) => {
+      const uploaded = input.photo
+        ? await uploadForm<{ url: string }>("/api/uploads/image", (() => {
+            const form = new FormData();
+            form.append("file", input.photo);
+            return form;
+          })(), session?.token)
+        : null;
+      return apiRequest<Conversation>(`/api/conversations/${id}/messages`, {
         method: "POST",
         token: session?.token,
-        body: { content: input.content, senderType: "STAFF" },
-      }),
+        body: {
+          content: input.content,
+          senderType: "STAFF",
+          attachments: uploaded?.url ? [{ url: uploaded.url }] : undefined,
+        },
+      });
+    },
     onMutate: async (input) => {
       setReply("");
+      setPhoto(null);
       queryClient.setQueryData<Conversation>(["conversation", id], (current) =>
         current
           ? {
               ...current,
               lastMessageAt: new Date().toISOString(),
-              lastMessagePreview: input.content,
+              lastMessagePreview: input.content || "Photo",
               messages: [
                 ...(current.messages ?? []),
                 {
@@ -168,6 +237,7 @@ export default function ConversationPage() {
                   senderType: "STAFF",
                   senderName: "Staff",
                   content: input.content,
+                  attachments: input.photo && photoPreview ? [{ url: photoPreview }] : undefined,
                   sentAt: new Date().toISOString(),
                   deliveryState: "PENDING",
                 },
@@ -175,7 +245,7 @@ export default function ConversationPage() {
             }
           : current,
       );
-      return { tempId: input.tempId, content: input.content };
+      return { tempId: input.tempId, content: input.content, photo: input.photo };
     },
     onSuccess: (updated) => {
       queryClient.setQueryData(["conversation", id], updated);
@@ -192,6 +262,7 @@ export default function ConversationPage() {
         };
       });
       if (context?.content) setReply(context.content);
+      if (context?.photo) setPhoto(context.photo);
       window.alert(error.message || "Could not send this reply to the guest. Try again.");
     },
   });
@@ -327,6 +398,25 @@ export default function ConversationPage() {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [data?.messages?.length]);
 
+  useEffect(() => {
+    if (!photo) {
+      setPhotoPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(photo);
+    setPhotoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
+
+  useEffect(() => {
+    if (!viewerSrc) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setViewerSrc(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [viewerSrc]);
+
   return (
     <div className="conversation-page">
       <div className="conversation-head">
@@ -442,6 +532,15 @@ export default function ConversationPage() {
               {fromAi ? (
                 <div className="mb-1 text-[11px] font-semibold text-[var(--primary)]">🤖 Sent by AI</div>
               ) : null}
+              {message.attachments?.map((item) => (
+                <ChatPhoto
+                  key={item.url}
+                  url={item.url}
+                  conversationId={id}
+                  token={session?.token}
+                  onOpen={setViewerSrc}
+                />
+              ))}
               {bodyText}
               {translation ? (
                 <div className="mt-2 text-[12px] text-[var(--text-secondary)]">
@@ -587,6 +686,14 @@ export default function ConversationPage() {
         })}
         <div ref={endRef} />
       </div>
+      {photoPreview && !editingMessageId ? (
+        <div className="chat-photo-draft">
+          <img src={photoPreview} alt="" />
+          <button type="button" onClick={() => setPhoto(null)}>
+            Remove
+          </button>
+        </div>
+      ) : null}
       <div className="composer">
         {editingMessageId ? (
           <div className="mb-2 flex items-center justify-between text-xs text-[var(--text-secondary)]">
@@ -603,18 +710,42 @@ export default function ConversationPage() {
             </button>
           </div>
         ) : null}
+        {!editingMessageId ? (
+          <>
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(event) => {
+                const file = event.target.files?.[0] ?? null;
+                setPhoto(file);
+                event.target.value = "";
+              }}
+            />
+            <button
+              type="button"
+              className="chat-attach"
+              aria-label="Add photo"
+              onClick={() => photoInputRef.current?.click()}
+            >
+              Photo
+            </button>
+          </>
+        ) : null}
         <input
           className="field"
           value={reply}
           placeholder={editingMessageId ? "Edit message…" : "Write a reply…"}
           onChange={(event) => setReply(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey && reply.trim()) {
+            if (event.key === "Enter" && !event.shiftKey && (reply.trim() || photo)) {
               event.preventDefault();
               if (editingMessageId) {
+                if (!reply.trim()) return;
                 editMessage.mutate({ messageId: editingMessageId, content: reply.trim() });
               } else {
-                send.mutate({ content: reply.trim(), tempId: `local-${Date.now()}` });
+                send.mutate({ content: reply.trim(), photo, tempId: `local-${Date.now()}` });
               }
             }
           }}
@@ -623,17 +754,26 @@ export default function ConversationPage() {
           size="sm"
           loading={send.isPending || editMessage.isPending}
           onClick={() => {
-            if (!reply.trim()) return;
             if (editingMessageId) {
+              if (!reply.trim()) return;
               editMessage.mutate({ messageId: editingMessageId, content: reply.trim() });
               return;
             }
-            send.mutate({ content: reply.trim(), tempId: `local-${Date.now()}` });
+            if (!reply.trim() && !photo) return;
+            send.mutate({ content: reply.trim(), photo, tempId: `local-${Date.now()}` });
           }}
         >
           {editingMessageId ? "Save" : "Send"}
         </Button>
       </div>
+      {viewerSrc ? (
+        <div className="chat-viewer" role="dialog" aria-modal="true" aria-label="Photo" onClick={() => setViewerSrc(null)}>
+          <button type="button" className="chat-viewer-close" onClick={() => setViewerSrc(null)} aria-label="Close photo">
+            Close
+          </button>
+          <img src={viewerSrc} alt="" onClick={(event) => event.stopPropagation()} />
+        </div>
+      ) : null}
     </div>
   );
 }
