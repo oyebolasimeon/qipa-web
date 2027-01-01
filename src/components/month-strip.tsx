@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { bookingSourceColor, STOP_SELL_COLOR } from "@/lib/booking-source";
+import { useTranslation } from "@/lib/i18n";
 import { ocupaiPropertyName } from "@/lib/property-name";
 import type { CalendarView } from "@/lib/types";
 
@@ -16,6 +17,19 @@ function dateKey(value: string) {
   return value.slice(0, 10);
 }
 
+function nightMeta(property: PropertyRow, key: string) {
+  const stay = property.reservations.find((reservation) => {
+    const start = dateKey(reservation.checkIn);
+    const end = dateKey(reservation.checkOut);
+    return start <= key && end > key && reservation.status !== "CANCELLED";
+  });
+  if (stay) return { stay, filled: true as const, color: bookingSourceColor(stay.source) };
+  const day = property.days.find((item) => dateKey(item.date) === key);
+  const blocked = Boolean(day?.stopSell || ["BLOCKED", "MAINTENANCE", "OWNER_STAY"].includes(day?.status ?? ""));
+  if (blocked) return { stay: undefined, filled: true as const, color: STOP_SELL_COLOR };
+  return { stay: undefined, filled: false as const, color: undefined };
+}
+
 export function MonthStripCalendar({
   properties,
   year,
@@ -27,6 +41,7 @@ export function MonthStripCalendar({
   month: number;
   onMonthChange: (year: number, month: number) => void;
 }) {
+  const { t } = useTranslation();
   const days = new Date(year, month + 1, 0).getDate();
   const keys = Array.from({ length: days }, (_, index) => iso(year, month, index + 1));
   const title = new Date(year, month, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" }).toUpperCase();
@@ -37,7 +52,7 @@ export function MonthStripCalendar({
   };
 
   return (
-    <div>
+    <div className="strip-list">
       <div className="strip-month">
         <button type="button" onClick={() => go(-1)} className="text-[var(--mist)]" aria-label="Previous month">
           <ChevronLeft size={18} />
@@ -50,35 +65,38 @@ export function MonthStripCalendar({
           <ChevronRight size={18} />
         </button>
       </div>
-      {properties.map((property) => (
-        <div key={property.id} className="strip-row">
-          <Link href={`/property-calendar/${property.id}`} className="w-[120px] shrink-0 occ-name">
-            {ocupaiPropertyName(property)}
-          </Link>
-          <div className="strip-nights min-w-0 overflow-x-auto">
-            {keys.map((key) => {
-              const stay = property.reservations.find((reservation) => {
-                const start = dateKey(reservation.checkIn);
-                const end = dateKey(reservation.checkOut);
-                return start <= key && end > key && reservation.status !== "CANCELLED";
-              });
-              const cell = property.days.find((item) => dateKey(item.date) === key);
-              const blocked = cell?.stopSell || ["BLOCKED", "MAINTENANCE", "OWNER_STAY"].includes(cell?.status ?? "");
-              return stay ? (
-                <Link
-                  key={key}
-                  href={`/reservation/${stay.id}`}
-                  className="strip-night"
-                  style={{ background: bookingSourceColor(stay.source) }}
-                  title={stay.guestName}
-                />
-              ) : (
-                <span key={key} className="strip-night" style={blocked ? { background: STOP_SELL_COLOR } : undefined} />
-              );
-            })}
-          </div>
-        </div>
-      ))}
+      {properties.map((property) => {
+        const nights = keys.map((key) => nightMeta(property, key));
+        const free = nights.filter((night) => !night.filled).length;
+        const pct = keys.length ? Math.round(((keys.length - free) / keys.length) * 100) : 0;
+        return (
+          <article key={property.id} className="strip-card">
+            <div className="strip-card-head">
+              <Link href={`/property-calendar/${property.id}`} className="strip-card-copy">
+                <span className="strip-card-name">{ocupaiPropertyName(property)}</span>
+                <span className="strip-card-occupancy">{t("calendar.occupancyPct", { pct })}</span>
+              </Link>
+              <span className="strip-free">{t("calendar.freeNights", { count: free })}</span>
+            </div>
+            <div className="strip-nights">
+              {keys.map((key, index) => {
+                const night = nights[index];
+                return night?.stay ? (
+                  <Link
+                    key={key}
+                    href={`/reservation/${night.stay.id}`}
+                    className="strip-night"
+                    style={{ background: night.color }}
+                    title={night.stay.guestName}
+                  />
+                ) : (
+                  <span key={key} className="strip-night" style={night?.color ? { background: night.color } : undefined} />
+                );
+              })}
+            </div>
+          </article>
+        );
+      })}
     </div>
   );
 }

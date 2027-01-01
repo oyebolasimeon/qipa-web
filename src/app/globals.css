@@ -1481,9 +1481,45 @@ a.btn { color: inherit; }
   border: 1px solid rgba(79, 124, 255, 0.16);
 }
 .strip-dot { width: 7px; height: 7px; border-radius: 99px; background: var(--success); }
-.strip-row { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.strip-list { display: flex; flex-direction: column; gap: 12px; }
+.strip-card {
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--glass-inner, var(--surface));
+  padding: 14px;
+}
+.strip-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.strip-card-copy { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.strip-card-name {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: var(--text);
+}
+.strip-card-occupancy {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--mist);
+}
+.strip-free {
+  flex-shrink: 0;
+  border-radius: 999px;
+  padding: 6px 10px;
+  background: var(--primary-muted);
+  border: 1px solid var(--border);
+  color: var(--mist);
+  font-size: 12px;
+  font-weight: 700;
+}
 .strip-nights { display: flex; flex: 1; gap: 3px; min-width: 0; }
-.strip-night { flex: 1; height: 28px; border-radius: 4px; background: var(--strip-night); min-width: 6px; }
+.strip-night { flex: 1; height: 12px; border-radius: 3px; background: var(--strip-night); min-width: 4px; }
 
 .view-switch {
   display: flex;
@@ -1519,8 +1555,7 @@ a.btn { color: inherit; }
 @media (max-width: 640px) {
   .occ { --occ-head: 48px; }
   .occ-scroll { max-height: calc(100dvh - 280px); }
-  .strip-row { gap: 10px; }
-  .strip-night { min-width: 7px; }
+  .strip-night { min-width: 3px; }
 }
 
 .logo-badge {
